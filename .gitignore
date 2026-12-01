@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Next.js (/client)
+client/.next/
+client/out/
+client/next-env.d.ts
+
+# TypeScript / Express builds (/server)
+server/dist/
+*.tsbuildinfo
+
+# Vercel
+.vercel
+
+# Testing & coverage
+coverage/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
