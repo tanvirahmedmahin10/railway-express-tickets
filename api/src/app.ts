@@ -1,17 +1,21 @@
-import express from "express";
+import express, { type Express, type Request, type Response } from 'express';
+import { toNodeHandler } from 'better-auth/node';
 
-/**
- * Express application shell (no business features implemented yet).
- *
- * Critical middleware order per docs/06-api-design.md §2.1:
- * 1. Mount Better Auth handler at `/api/auth/*splat` BEFORE `express.json()`.
- * 2. Mount `express.json()` and `express.urlencoded({ extended: true })` (for SSLCommerz POST callbacks).
- * 3. Mount feature module routers under `/api/*`.
- * 4. Mount canonical error-handling middleware last.
- */
-const app = express();
+import { auth } from './lib/auth.ts';
+import router from './routes/index.ts';
+
+const app: Express = express();
+
+// Better Auth must be mounted before the body parsers so it can read the raw
+// request stream. Mounting express.json() first makes auth POSTs hang.
+app.all('/api/auth/*splat', toNodeHandler(auth));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+app.use('/api/v1', router);
+app.get('/', (req: Request, res: Response) => {
+  res.send('Railway Express!');
+});
 
 export default app;

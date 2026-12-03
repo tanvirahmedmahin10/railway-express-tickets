@@ -1,0 +1,175 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-plex-sans);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+
+  --color-rail: #16325b;
+  --color-rail-deep: #0f2440;
+  --color-concourse: #f6f8fb;
+  --color-timetable: #ffffff;
+  --color-graphite: #111c28;
+  --color-signal: #0e7c7b;
+  --color-signal-deep: #0b6261;
+  --color-signal-soft: #e6f2f1;
+  --color-steel: #c8d3e0;
+  --color-steel-soft: #e7edf4;
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #f6f8fb;
+  --foreground: #111c28;
+  --card: #ffffff;
+  --card-foreground: #111c28;
+  --popover: #ffffff;
+  --popover-foreground: #111c28;
+  --primary: #16325b;
+  --primary-foreground: #ffffff;
+  --secondary: #e7edf4;
+  --secondary-foreground: #16325b;
+  --muted: #eef2f7;
+  --muted-foreground: #5b6878;
+  --accent: #e6f2f1;
+  --accent-foreground: #0b5f5e;
+  --destructive: #b3261e;
+  --border: #c8d3e0;
+  --input: #c8d3e0;
+  --ring: #0e7c7b;
+  --chart-1: #16325b;
+  --chart-2: #0e7c7b;
+  --chart-3: #5b6878;
+  --chart-4: #93a3b6;
+  --chart-5: #c8d3e0;
+  --radius: 0.375rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #111c28;
+  --sidebar-primary: #16325b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6f2f1;
+  --sidebar-accent-foreground: #0b5f5e;
+  --sidebar-border: #c8d3e0;
+  --sidebar-ring: #0e7c7b;
+}
+
+.dark {
+  --background: #0f1a26;
+  --foreground: #f6f8fb;
+  --card: #142335;
+  --card-foreground: #f6f8fb;
+  --popover: #142335;
+  --popover-foreground: #f6f8fb;
+  --primary: #f6f8fb;
+  --primary-foreground: #16325b;
+  --secondary: #1d3046;
+  --secondary-foreground: #f6f8fb;
+  --muted: #1a2a3d;
+  --muted-foreground: #a9b7c7;
+  --accent: #123c3b;
+  --accent-foreground: #a8dfdc;
+  --destructive: #f2b8b5;
+  --border: #2c4058;
+  --input: #2c4058;
+  --ring: #4fb3ae;
+  --chart-1: #6f93c4;
+  --chart-2: #4fb3ae;
+  --chart-3: #a9b7c7;
+  --chart-4: #5b6878;
+  --chart-5: #2c4058;
+  --sidebar: #142335;
+  --sidebar-foreground: #f6f8fb;
+  --sidebar-primary: #f6f8fb;
+  --sidebar-primary-foreground: #16325b;
+  --sidebar-accent: #1d3046;
+  --sidebar-accent-foreground: #f6f8fb;
+  --sidebar-border: #2c4058;
+  --sidebar-ring: #4fb3ae;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  ::selection {
+    background-color: #16325b;
+    color: #ffffff;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.55;
+  }
+}
+
+@layer components {
+  /* Plan-view track: two rails with sleepers between them. */
+  .rail-track {
+    background-color: var(--color-timetable);
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--color-steel) 0 1px,
+      transparent 1px 10px
+    );
+  }
+
+  /* Faint blueprint grid used behind hero copy. */
+  .rail-grid {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+}
