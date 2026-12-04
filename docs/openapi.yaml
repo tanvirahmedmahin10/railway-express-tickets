@@ -1686,6 +1686,89 @@ paths:
         '422':
           $ref: '#/components/responses/DomainError'
 
+  /admin/users:
+    get:
+      tags: [Administration]
+      summary: List user accounts for role management (temporary; any authenticated account)
+      description: |
+        Temporary endpoint while the admin-only guards are being built. Any
+        authenticated session may list accounts. Add `requireRole("admin")`
+        before release (`FR-AUTH-03`).
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Paginated user accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminUser'
+                  pagination:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /admin/users/{userId}/role:
+    patch:
+      tags: [Administration]
+      summary: Change a user's role (temporary; any authenticated account)
+      description: |
+        Temporary endpoint while the admin-only guards are being built. Updates
+        the Better Auth `user.role` field to passenger, operator, or admin.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              additionalProperties: false
+              properties:
+                role:
+                  type: string
+                  enum: [passenger, operator, admin]
+      responses:
+        '200':
+          description: User role updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AdminUser'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /admin/bookings:
     get:
       tags: [Administration]
@@ -2060,6 +2143,30 @@ components:
           type: ['string', 'null']
         createdAt:
           type: string
+          format: date-time
+
+    AdminUser:
+      type: object
+      required: [id, name, email, role, image, banned, emailVerified, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [passenger, operator, admin]
+        image:
+          type: ['string', 'null']
+        banned:
+          type: boolean
+        emailVerified:
+          type: boolean
+        createdAt:
+          type: ['string', 'null']
           format: date-time
 
     SeatLayoutConfig:

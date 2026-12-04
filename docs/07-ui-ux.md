@@ -46,6 +46,7 @@
 | `/admin/routes` | `Admin` only | Multi-stop Route & cumulative integer BDT leg-fare builder | `GET/POST /api/admin/routes`, `GET/PATCH /api/admin/routes/:routeId` |
 | `/admin/trips` | `Admin` only | Trip schedule creator (`Asia/Dhaka` times, snapshots), `INACTIVE` toggle & protected delete | `GET/POST /api/admin/trips`, `PATCH/DELETE /api/admin/trips/:tripId` |
 | `/admin/operators` | `Admin` only | Operator account creation & instant enable/disable (`banUser`/`unbanUser`) | `GET/POST /api/admin/operators`, `PATCH /api/admin/operators/:operatorId/status` |
+| `/admin/users` | `Admin` only *(temporary: any authenticated account)* | Account role management (`passenger` / `operator` / `admin`) while the admin guards are being built | `GET /api/admin/users`, `PATCH /api/admin/users/:userId/role` |
 | `/admin/bookings` | `Admin` only | System-wide filterable bookings explorer (`status`, `channel`, `tripId`, `pnr`, `tranId`, `manualRefundRequired`) | `GET /api/admin/bookings` |
 | `/admin/reconciliation` | `Admin` only | Manual refund reconciliation queue (`tranId`, `valId`, `bankTranId`) & offline notes editor (`ARCH-A6`) | `GET /api/admin/reconciliation/manual-refunds`, `PATCH /api/admin/reconciliation/manual-refunds/:bookingId/notes` |
 
@@ -402,6 +403,7 @@ Per approved decisions **`6A` (`CON-10`, `FR-BKG-03`)** and **`AMB-07-A` (`FR-OP
   - `Routes` (`/admin/routes`)
   - `Trips & Schedules` (`/admin/trips`)
   - `Operators` (`/admin/operators`)
+  - `Users & Roles` (`/admin/users` — temporary access, admin guard pending)
   - `All Bookings` (`/admin/bookings`)
   - `Manual Refunds` (`/admin/reconciliation` — highlights count badge when `> 0`)
 
