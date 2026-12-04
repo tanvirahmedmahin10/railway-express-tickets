@@ -10,7 +10,6 @@ import {
   Loader2,
   RefreshCw,
   Search,
-  ShieldAlert,
   UserCog,
 } from "lucide-react"
 
@@ -253,24 +252,6 @@ export function UserRoleManager() {
           read.
         </p>
       </header>
-
-      <div className="flex items-start gap-3 rounded-[8px] border border-amber-300/70 bg-amber-50 p-4">
-        <ShieldAlert
-          aria-hidden="true"
-          className="mt-0.5 size-4 shrink-0 text-amber-700"
-          strokeWidth={1.9}
-        />
-        <div>
-          <p className="text-[13px] font-semibold text-amber-950">
-            Temporary access
-          </p>
-          <p className="mt-1 text-[12px] leading-relaxed text-amber-900/80">
-            This page is available to any signed-in account for now. Admin-only
-            route and API guards will be added in the protection pass (
-            <span className="font-mono text-[11px]">FR-AUTH-03</span>).
-          </p>
-        </div>
-      </div>
 
       {unauthorized ? (
         <div className="rounded-[10px] border border-steel bg-timetable p-7 text-center shadow-[0_24px_60px_-50px_rgba(17,28,40,0.45)] sm:p-9">

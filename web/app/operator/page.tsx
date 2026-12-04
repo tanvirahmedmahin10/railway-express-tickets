@@ -1,7 +1,11 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import { ArrowLeft, ScanLine, ShieldCheck } from "lucide-react"
 
+import { AccessDenied } from "@/components/access-denied"
+import { normalizeRole } from "@/lib/roles"
+import { getSessionUser } from "@/lib/server-session"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = {
@@ -13,7 +17,24 @@ export const metadata: Metadata = {
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-timetable"
 
-export default function OperatorPlaceholderPage() {
+export default async function OperatorPlaceholderPage() {
+  const user = await getSessionUser()
+
+  if (!user) {
+    redirect("/login?next=/operator")
+  }
+
+  const role = normalizeRole(user.role)
+
+  if (role !== "operator" && role !== "admin") {
+    return (
+      <AccessDenied
+        title="The operator workspace is for staff"
+        message={`You are signed in as ${user.email} with the ${role} role. Counter bookings, verification, and manifests are limited to operators and admins.`}
+      />
+    )
+  }
+
   return (
     <main className="min-h-[calc(100svh-72px)] bg-concourse">
       <div className="mx-auto w-full max-w-[720px] px-5 py-12 sm:px-8 sm:py-16">

@@ -8,13 +8,21 @@ import { useEffect, useRef, useState } from "react"
 import { RailLogo } from "@/components/rail-logo"
 import { UserAvatar } from "@/components/user-avatar"
 import { authClient } from "@/lib/auth-client"
+import { normalizeRole, type Role } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
-const NAV_LINKS = [
+const PUBLIC_NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/search", label: "Search trains" },
-  { href: "/bookings", label: "My bookings" },
 ] as const
+
+// One workspace link, scoped to the signed-in role. Guests see the passenger
+// entry point, which asks them to sign in.
+const WORKSPACE_NAV_LINKS: Record<Role, { href: string; label: string }> = {
+  passenger: { href: "/bookings", label: "My bookings" },
+  operator: { href: "/operator", label: "Operator workspace" },
+  admin: { href: "/admin", label: "Admin console" },
+}
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-timetable"
@@ -31,6 +39,10 @@ export function SiteHeader() {
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const { data: session, isPending } = authClient.useSession()
   const user = session?.user
+  const navLinks = [
+    ...PUBLIC_NAV_LINKS,
+    WORKSPACE_NAV_LINKS[normalizeRole(user?.role)],
+  ]
 
   // In-app navigation closes the menu from each link's onClick handler.
   // Browser back/forward bypasses those handlers, so listen for popstate
@@ -60,23 +72,26 @@ export function SiteHeader() {
     }
   }, [menuOpen])
 
-  async function handleSignOut() {
-    if (signingOut) {
-      return
-    }
+async function handleSignOut() {
+  if (signingOut) {
+    return
+  }
 
-    setSigningOut(true)
+  setSigningOut(true)
+  try {
     const { error } = await authClient.signOut()
 
     if (error) {
-      setSigningOut(false)
       return
     }
 
     setMenuOpen(false)
     router.replace("/")
     router.refresh()
+  } finally {
+    setSigningOut(false)
   }
+}
 
   return (
     <header className="sticky top-0 z-50 border-b border-steel bg-timetable">
@@ -87,7 +102,7 @@ export function SiteHeader() {
             aria-label="Primary"
             className="hidden items-center gap-1 lg:flex"
           >
-            {NAV_LINKS.map((link) => {
+            {navLinks.map((link) => {
               const active = isActive(pathname, link.href)
 
               return (
@@ -234,7 +249,7 @@ export function SiteHeader() {
             aria-label="Mobile"
             className="mx-auto w-full max-w-[1200px] px-5 py-3 sm:px-8"
           >
-            {NAV_LINKS.map((link) => {
+            {navLinks.map((link) => {
               const active = isActive(pathname, link.href)
 
               return (

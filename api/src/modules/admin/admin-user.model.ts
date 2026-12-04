@@ -1,9 +1,9 @@
 import { ObjectId } from "mongodb"
+
 import { db } from "../../config/db.ts"
 
-export const USER_ROLES = ["passenger", "operator", "admin"] as const
-
-export type UserRole = (typeof USER_ROLES)[number]
+export { USER_ROLES, isUserRole, normalizeUserRole } from "../../domain/roles.ts"
+export type { UserRole } from "../../domain/roles.ts"
 
 export interface UserDocument {
   _id: ObjectId
@@ -18,14 +18,3 @@ export interface UserDocument {
 }
 
 export const userCollection = db.collection<UserDocument>("user")
-
-export function isUserRole(value: unknown): value is UserRole {
-  return (
-    typeof value === "string" &&
-    (USER_ROLES as readonly string[]).includes(value)
-  )
-}
-
-export function normalizeUserRole(role: unknown): UserRole {
-  return isUserRole(role) ? role : "passenger"
-}

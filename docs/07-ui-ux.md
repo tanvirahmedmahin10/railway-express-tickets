@@ -32,7 +32,7 @@
 | `/` | Public (`Guest+`) | Landing hero + primary Multi-Stop Trip Search form + quick how-it-works strip | `GET /api/stations` |
 | `/search` | Public (`Guest+`) | Search form bar + live multi-stop search results with sort & hide-sold-out filter | `GET /api/stations`, `GET /api/trips/search` |
 | `/trips/[tripId]` | Public (`Guest+`) | Trip stop timeline, segment fare breakdown, interactive `2+2` (`1–100`) seat picker & Guest checkout gate | `GET /api/trips/:tripId`, `GET /api/trips/:tripId/seat-layout`, `GET /api/trips/:tripId/availability` |
-| `/login` | `Guest` (redirects if authed) | Email + password login (`returnUrl` preserved for Guest checkout continuation) | `POST /api/auth/sign-in/email` |
+| `/login` | `Guest` (redirects if authed) | Email + password login (`?next=` or `returnUrl` preserved for continuation; defaults to `/dashboard`) | `POST /api/auth/sign-in/email` |
 | `/register` | `Guest` (redirects if authed) | Minimal Passenger signup (`name`, `email`, `password` only — `AMB-06-A`) | `POST /api/auth/sign-up/email` |
 | `/profile` | `Passenger`, `Operator`, `Admin` | View profile (`name`, `email`, `role`) & update display `name` | `GET /api/me`, `PATCH /api/me` |
 | `/checkout` | `Passenger` only | Pre-payment review (profile-linked passenger summary, seats, server fare, final-sale notice) & SSLCommerz launch | `GET /api/me`, `GET /api/trips/:tripId/availability`, `POST /api/bookings/checkout` |
@@ -46,7 +46,7 @@
 | `/admin/routes` | `Admin` only | Multi-stop Route & cumulative integer BDT leg-fare builder | `GET/POST /api/admin/routes`, `GET/PATCH /api/admin/routes/:routeId` |
 | `/admin/trips` | `Admin` only | Trip schedule creator (`Asia/Dhaka` times, snapshots), `INACTIVE` toggle & protected delete | `GET/POST /api/admin/trips`, `PATCH/DELETE /api/admin/trips/:tripId` |
 | `/admin/operators` | `Admin` only | Operator account creation & instant enable/disable (`banUser`/`unbanUser`) | `GET/POST /api/admin/operators`, `PATCH /api/admin/operators/:operatorId/status` |
-| `/admin/users` | `Admin` only *(temporary: any authenticated account)* | Account role management (`passenger` / `operator` / `admin`) while the admin guards are being built | `GET /api/admin/users`, `PATCH /api/admin/users/:userId/role` |
+| `/admin/users` | `Admin` only | Account role management (`passenger` / `operator` / `admin`) | `GET /api/admin/users`, `PATCH /api/admin/users/:userId/role` |
 | `/admin/bookings` | `Admin` only | System-wide filterable bookings explorer (`status`, `channel`, `tripId`, `pnr`, `tranId`, `manualRefundRequired`) | `GET /api/admin/bookings` |
 | `/admin/reconciliation` | `Admin` only | Manual refund reconciliation queue (`tranId`, `valId`, `bankTranId`) & offline notes editor (`ARCH-A6`) | `GET /api/admin/reconciliation/manual-refunds`, `PATCH /api/admin/reconciliation/manual-refunds/:bookingId/notes` |
 
@@ -182,10 +182,9 @@ flowchart TD
   - **Errors:** Duplicate email (`422`) shows inline error on email field with link to `/login`; field validation errors (`400`) show per-field helper text.
 - **Login (`/login`):**
   - **API:** `POST /api/auth/sign-in/email` with `{ email, password }`.
-  - **Return Context:** Reads `?returnUrl=` (validated to internal relative paths only to prevent open redirects). After login:
-    - If `returnUrl` exists (e.g., Guest came from `/trips/[id]` seat selection) and user is `passenger` → redirect back to `returnUrl`.
-    - Otherwise route by role: `passenger` → `/`, `operator` → `/operator`, `admin` → `/admin`.
-  - **Errors:** Invalid credentials (`401`) show generic alert *"Invalid email or password."* (never reveals email existence). Banned Operator (`403 ACCOUNT_BANNED`) shows dedicated warning *"Your Operator account has been disabled by an Administrator."*
+  - **Return Context:** Reads `?next=` (also accepts `?returnUrl=`), validated to internal relative paths only to prevent open redirects. Protected routes send Guests here as `/login?next=<path>`.
+  - **After login:** Redirect to the validated target when present; otherwise `/dashboard`, which shows links scoped to the signed-in role.
+  - **Errors:** Invalid credentials (`401`) show a generic alert *"Email or password is incorrect."* (never reveals email existence). Banned accounts show *"This account is disabled. Contact an admin for access."*
 - **Profile (`/profile`):**
   - **API:** `GET /api/me`, `PATCH /api/me` (`{ name }`).
   - Displays `email` and `role` badge as read-only fields, editable `name` input (`2–100` chars), and note: *"Updating your name applies to future bookings and does not alter previously confirmed tickets."*
@@ -403,7 +402,7 @@ Per approved decisions **`6A` (`CON-10`, `FR-BKG-03`)** and **`AMB-07-A` (`FR-OP
   - `Routes` (`/admin/routes`)
   - `Trips & Schedules` (`/admin/trips`)
   - `Operators` (`/admin/operators`)
-  - `Users & Roles` (`/admin/users` — temporary access, admin guard pending)
+  - `Users & Roles` (`/admin/users` — admin-only)
   - `All Bookings` (`/admin/bookings`)
   - `Manual Refunds` (`/admin/reconciliation` — highlights count badge when `> 0`)
 

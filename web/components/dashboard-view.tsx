@@ -28,6 +28,7 @@ import {
 import { UserAvatar } from "@/components/user-avatar"
 import { Button } from "@/components/ui/button"
 import { authClient } from "@/lib/auth-client"
+import { normalizeRole, type Role } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
 const ease = [0.16, 1, 0.3, 1] as const
@@ -35,150 +36,134 @@ const ease = [0.16, 1, 0.3, 1] as const
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-timetable"
 
-type Role = "passenger" | "operator" | "admin"
-
-type RoleLink = {
+type NavLink = {
   href: string
   label: string
   description: string
   icon: LucideIcon
 }
 
+type WorkspaceLink = NavLink & {
+  /** Roles allowed to see this link. The page guard enforces the same rule. */
+  roles: Role[]
+}
+
+const ALL_ROLES: Role[] = ["passenger", "operator", "admin"]
+
 /**
- * Placeholder destinations for each role. The pages themselves are not built
- * yet; these links follow the route map in docs/07-ui-ux.md §2.1.
+ * Every dashboard destination in one table. The sidebar renders only the rows
+ * whose `roles` include the signed-in role.
  */
-const ROLE_WORKSPACES: Record<
-  Role,
-  { title: string; description: string; links: RoleLink[] }
-> = {
+const WORKSPACE_LINKS: WorkspaceLink[] = [
+  {
+    href: "/search",
+    label: "Search trains",
+    description: "Find trips and seats",
+    icon: Search,
+    roles: ["passenger"],
+  },
+  {
+    href: "/bookings",
+    label: "My bookings",
+    description: "Tickets and booking history",
+    icon: Ticket,
+    roles: ["passenger"],
+  },
+  {
+    href: "/operator",
+    label: "Operator workspace",
+    description: "Counter booking, verify, manifest",
+    icon: ShieldCheck,
+    roles: ["operator", "admin"],
+  },
+  {
+    href: "/admin",
+    label: "Admin overview",
+    description: "Confirmed-only KPIs",
+    icon: LayoutDashboard,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin/stations",
+    label: "Stations",
+    description: "Station master data",
+    icon: MapPin,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin/trains",
+    label: "Trains",
+    description: "Fleet and seat capacity",
+    icon: Train,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin/routes",
+    label: "Routes",
+    description: "Stops and leg fares",
+    icon: Route,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin/trips",
+    label: "Trips & schedules",
+    description: "Scheduled departures",
+    icon: CalendarDays,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin/operators",
+    label: "Operators",
+    description: "Provision and disable accounts",
+    icon: Users,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin/bookings",
+    label: "All bookings",
+    description: "Search the full ledger",
+    icon: Ticket,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin/users",
+    label: "Users & roles",
+    description: "Switch account roles",
+    icon: UserCog,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin/reconciliation",
+    label: "Manual refunds",
+    description: "Reconcile flagged payments",
+    icon: ReceiptText,
+    roles: ["admin"],
+  },
+  {
+    href: "/profile",
+    label: "Profile",
+    description: "Name, email, and account",
+    icon: UserRound,
+    roles: ALL_ROLES,
+  },
+]
+
+const WORKSPACE_COPY: Record<Role, { title: string; description: string }> = {
   passenger: {
     title: "Passenger workspace",
     description:
       "Search trips, manage your bookings, and keep your profile up to date.",
-    links: [
-      {
-        href: "/search",
-        label: "Search trains",
-        description: "Find trips and seats",
-        icon: Search,
-      },
-      {
-        href: "/bookings",
-        label: "My bookings",
-        description: "Tickets and booking history",
-        icon: Ticket,
-      },
-      {
-        href: "/profile",
-        label: "Profile",
-        description: "Name, email, and account",
-        icon: UserRound,
-      },
-    ],
   },
   operator: {
     title: "Operator workspace",
     description:
       "Counter bookings, PNR verification, and trip manifests are grouped into one operations workspace.",
-    links: [
-      {
-        href: "/operator",
-        label: "Operator workspace",
-        description: "Counter booking, verify, manifest",
-        icon: ShieldCheck,
-      },
-      {
-        href: "/search",
-        label: "Search trains",
-        description: "Find trips and seats",
-        icon: Search,
-      },
-      {
-        href: "/profile",
-        label: "Profile",
-        description: "Name, email, and account",
-        icon: UserRound,
-      },
-    ],
   },
   admin: {
     title: "Admin workspace",
     description:
       "Master data, operator provisioning, the booking ledger, and manual refund reconciliation live here.",
-    links: [
-      {
-        href: "/admin",
-        label: "Admin overview",
-        description: "Confirmed-only KPIs",
-        icon: LayoutDashboard,
-      },
-      {
-        href: "/admin/stations",
-        label: "Stations",
-        description: "Station master data",
-        icon: MapPin,
-      },
-      {
-        href: "/admin/trains",
-        label: "Trains",
-        description: "Fleet and seat capacity",
-        icon: Train,
-      },
-      {
-        href: "/admin/routes",
-        label: "Routes",
-        description: "Stops and leg fares",
-        icon: Route,
-      },
-      {
-        href: "/admin/trips",
-        label: "Trips & schedules",
-        description: "Scheduled departures",
-        icon: CalendarDays,
-      },
-      {
-        href: "/admin/operators",
-        label: "Operators",
-        description: "Provision and disable accounts",
-        icon: Users,
-      },
-      {
-        href: "/admin/bookings",
-        label: "All bookings",
-        description: "Search the full ledger",
-        icon: Ticket,
-      },
-      {
-        href: "/admin/users",
-        label: "Users & roles",
-        description: "Switch account roles",
-        icon: UserCog,
-      },
-      {
-        href: "/admin/reconciliation",
-        label: "Manual refunds",
-        description: "Reconcile flagged payments",
-        icon: ReceiptText,
-      },
-      {
-        href: "/operator",
-        label: "Verify / manifest",
-        description: "Check PNRs and passenger lists",
-        icon: ShieldCheck,
-      },
-      {
-        href: "/profile",
-        label: "Profile",
-        description: "Name, email, and account",
-        icon: UserRound,
-      },
-    ],
   },
-}
-
-function normalizeRole(role: string | null | undefined): Role {
-  return role === "admin" || role === "operator" ? role : "passenger"
 }
 
 export function DashboardView() {
@@ -235,7 +220,7 @@ export function DashboardView() {
           </p>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
             <Link
-              href="/login"
+              href="/login?next=/dashboard"
               className={cn(
                 "inline-flex h-11 items-center justify-center gap-2 rounded-[4px] bg-rail px-5 text-[14px] font-semibold text-white transition-colors hover:bg-rail-deep",
                 focusRing
@@ -266,7 +251,10 @@ export function DashboardView() {
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name
   const role = normalizeRole(user.role)
-  const workspace = ROLE_WORKSPACES[role]
+  const workspace = {
+    ...WORKSPACE_COPY[role],
+    links: WORKSPACE_LINKS.filter((link) => link.roles.includes(role)),
+  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -491,11 +479,11 @@ function DashboardNav({
   pathname,
   onNavigate,
 }: {
-  workspace: (typeof ROLE_WORKSPACES)[Role]
+  workspace: { title: string; links: WorkspaceLink[] }
   pathname: string
   onNavigate?: () => void
 }) {
-  const links: RoleLink[] = [
+  const links: NavLink[] = [
     {
       href: "/dashboard",
       label: "Dashboard",
@@ -546,7 +534,7 @@ function DashboardNavLink({
   onNavigate,
   muted = false,
 }: {
-  link: RoleLink
+  link: NavLink
   active: boolean
   onNavigate?: () => void
   muted?: boolean

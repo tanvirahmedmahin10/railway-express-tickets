@@ -1689,11 +1689,10 @@ paths:
   /admin/users:
     get:
       tags: [Administration]
-      summary: List user accounts for role management (temporary; any authenticated account)
+      summary: List user accounts for role management (Admin)
       description: |
-        Temporary endpoint while the admin-only guards are being built. Any
-        authenticated session may list accounts. Add `requireRole("admin")`
-        before release (`FR-AUTH-03`).
+        Admin-only. Requires an authenticated session whose role is `admin`;
+        other roles receive `403 Forbidden` (`FR-AUTH-03`).
       security:
         - cookieAuth: []
       parameters:
@@ -1723,14 +1722,18 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
 
   /admin/users/{userId}/role:
     patch:
       tags: [Administration]
-      summary: Change a user's role (temporary; any authenticated account)
+      summary: Change a user's role (Admin)
       description: |
-        Temporary endpoint while the admin-only guards are being built. Updates
-        the Better Auth `user.role` field to passenger, operator, or admin.
+        Admin-only. Updates the Better Auth `user.role` field to passenger,
+        operator, or admin. Non-admin sessions receive `403 Forbidden`
+        (`FR-AUTH-03`). The first admin is provisioned with
+        `npm run grant-role -- <email> admin` (`FR-AUTH-04`).
       security:
         - cookieAuth: []
       parameters:
@@ -1766,6 +1769,8 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
 

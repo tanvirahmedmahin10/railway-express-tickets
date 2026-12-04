@@ -111,7 +111,7 @@ export function RegisterForm() {
       email: email.trim(),
       password,
     })
-
+  
     if (error) {
       const code = error.code ?? ""
 

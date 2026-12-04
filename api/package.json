@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.ts",
     "typescript": "tsc --noEmit",
+    "grant-role": "tsx src/scripts/grant-role.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

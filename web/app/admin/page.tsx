@@ -192,8 +192,7 @@ export default function AdminOverviewPage() {
             </h2>
             <p className="mt-2 text-[13px] leading-relaxed text-white/65">
               Promote or demote any account between passenger, operator, and
-              admin. This page is intentionally open to every signed-in account
-              until the role guards are added.
+              admin. Both the page and the role API are limited to admins.
             </p>
 
             <div className="mt-5 flex items-start gap-2.5 rounded-[6px] border border-white/10 bg-white/5 p-3">
@@ -203,7 +202,8 @@ export default function AdminOverviewPage() {
                 strokeWidth={1.9}
               />
               <p className="text-[12px] leading-relaxed text-white/70">
-                Admin-only enforcement is tracked as a later step (
+                Admin-only enforcement is active on the server for this console
+                and its APIs (
                 <span className="font-mono text-[10px] text-white">
                   FR-AUTH-03
                 </span>
