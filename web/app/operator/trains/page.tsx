@@ -1,19 +1,27 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { redirect } from "next/navigation"
+import { Plus } from "lucide-react"
 
 import { AccessDenied } from "@/components/access-denied"
 import { TrainWorkspace } from "@/components/trains/train-workspace"
 import { Badge } from "@/components/ui/badge"
+import { buttonVariants } from "@/components/ui/button"
 import { normalizeRole } from "@/lib/roles"
 import { getSessionUser } from "@/lib/server-session"
+import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = {
   title: "My trains — RailExpress Operator",
   description:
-    "Add and manage the train records your operator account created.",
+    "Browse the train records your operator account created, then view, edit, or delete them.",
 }
 
-export default async function OperatorTrainsPage() {
+export default async function OperatorTrainsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ created?: string | string[] }>
+}) {
   const user = await getSessionUser()
 
   if (!user) {
@@ -31,6 +39,11 @@ export default async function OperatorTrainsPage() {
     )
   }
 
+  const params = await searchParams
+  const created = Array.isArray(params.created)
+    ? params.created[0]
+    : params.created
+
   return (
     <main className="min-h-[calc(100svh-72px)] bg-concourse">
       <div className="mx-auto w-full max-w-[1240px] px-5 py-10 sm:px-8 lg:py-12">
@@ -44,22 +57,33 @@ export default async function OperatorTrainsPage() {
               My trains
             </h1>
             <p className="mt-2.5 max-w-[64ch] text-[14px] leading-relaxed text-graphite/65 sm:text-[15px]">
-              Add a train and it is saved with your account as the creator. You
-              can edit or delete only the trains you created; admins can manage
-              the whole fleet.
+              Browse the trains your account created, then view, edit, or delete
+              a record. Admins can manage the whole fleet.
             </p>
           </div>
 
-          <Badge
-            variant="outline"
-            className="border-signal/25 bg-signal-soft font-mono text-[9px] tracking-[0.1em] text-signal uppercase"
-          >
-            Operator-owned records
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Badge
+              variant="outline"
+              className="border-signal/25 bg-signal-soft font-mono text-[9px] tracking-[0.1em] text-signal uppercase"
+            >
+              Operator-owned records
+            </Badge>
+            <Link
+              href="/operator/trains/new"
+              className={cn(
+                buttonVariants({ variant: "rail" }),
+                "h-10 gap-2 rounded-[4px] px-4 text-[13px] font-semibold"
+              )}
+            >
+              <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
+              New train
+            </Link>
+          </div>
         </header>
 
         <div className="mt-8">
-          <TrainWorkspace scope="operator" />
+          <TrainWorkspace scope="operator" createdCode={created ?? null} />
         </div>
       </div>
     </main>

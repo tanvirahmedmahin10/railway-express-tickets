@@ -1,11 +1,14 @@
 "use client"
 
+import Link from "next/link"
 import { useEffect, useState } from "react"
 import {
   CheckCircle2,
   CircleAlert,
+  Eye,
   Loader2,
   Pencil,
+  Plus,
   RefreshCw,
   Trash2,
   Train as TrainIcon,
@@ -24,7 +27,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -68,20 +71,38 @@ type DeleteApiResponse = {
   error?: { message?: string }
 }
 
+type Notice = {
+  title: string
+  message: string
+}
+
 export function TrainWorkspace({
   scope,
+  createdCode = null,
 }: {
   scope: "admin" | "operator"
+  createdCode?: string | null
 }) {
   const [trains, setTrains] = useState<TrainRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(() =>
+    createdCode
+      ? {
+          title: "Train created",
+          message:
+            scope === "operator"
+              ? `Train ${createdCode} was added to your trains.`
+              : `Train ${createdCode} was added to the fleet.`,
+        }
+      : null
+  )
   const [editing, setEditing] = useState<TrainRecord | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
-  const [formKey, setFormKey] = useState(0)
   const [deleteTarget, setDeleteTarget] = useState<TrainRecord | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  const basePath = scope === "operator" ? "/operator/trains" : "/admin/trains"
 
   useEffect(() => {
     const controller = new AbortController()
@@ -130,15 +151,29 @@ export function TrainWorkspace({
     return () => controller.abort()
   }, [reloadToken])
 
+  // When a row enters edit mode, bring the shared form into view.
+  useEffect(() => {
+    if (!editing) {
+      return
+    }
+
+    document
+      .getElementById("train-edit-panel")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [editing])
+
   function refresh() {
     setNotice(null)
     setError(null)
     setReloadToken((token) => token + 1)
   }
 
-  function handleSaved() {
-    // The form shows its own "saved"/"updated" confirmation.
+  function handleSaved(saved: TrainRecord) {
     setEditing(null)
+    setNotice({
+      title: "Train updated",
+      message: `${saved.name} (${saved.code}) was updated.`,
+    })
     setReloadToken((token) => token + 1)
   }
 
@@ -146,9 +181,6 @@ export function TrainWorkspace({
     setEditing(train)
     setNotice(null)
     setError(null)
-    document
-      .getElementById("train-form-card")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
   async function handleDelete(train: TrainRecord) {
@@ -170,14 +202,15 @@ export function TrainWorkspace({
       }
 
       setDeleteTarget(null)
-      setNotice(`${train.name} (${train.code}) was deleted.`)
+      setNotice({
+        title: "Train deleted",
+        message: `${train.name} (${train.code}) was removed from the list.`,
+      })
 
       if (editing?.id === train.id) {
         setEditing(null)
       }
 
-      // Remount the form so a stale "saved" banner for the deleted row clears.
-      setFormKey((key) => key + 1)
       setReloadToken((token) => token + 1)
     } catch {
       setError("Could not reach the server. Try again.")
@@ -188,17 +221,20 @@ export function TrainWorkspace({
 
   const emptyCopy =
     scope === "operator"
-      ? "You have not created any trains yet. Use the form above to add the first one."
-      : "No trains have been added yet. Use the form above to create the first fleet record."
+      ? "You have not created any trains yet. Add the first one to start building your fleet."
+      : "No trains have been added yet. Add the first fleet record to get started."
 
   return (
     <div className="space-y-6">
-      <TrainForm
-        key={formKey}
-        train={editing}
-        onSaved={handleSaved}
-        onCancelEdit={() => setEditing(null)}
-      />
+      {editing ? (
+        <div id="train-edit-panel">
+          <TrainForm
+            train={editing}
+            onSaved={handleSaved}
+            onCancelEdit={() => setEditing(null)}
+          />
+        </div>
+      ) : null}
 
       <Card className={cardClass}>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-steel-soft px-6 py-5">
@@ -252,10 +288,10 @@ export function TrainWorkspace({
             <Alert className="border-signal/25 bg-signal-soft text-graphite">
               <CheckCircle2 className="text-signal" aria-hidden="true" />
               <AlertTitle className="text-[13px] font-semibold text-graphite">
-                Fleet updated
+                {notice.title}
               </AlertTitle>
               <AlertDescription className="text-[12px] leading-relaxed text-graphite/70">
-                {notice}
+                {notice.message}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -277,6 +313,16 @@ export function TrainWorkspace({
               <p className="mx-auto mt-1.5 max-w-[46ch] text-[12px] leading-relaxed text-graphite/55">
                 {emptyCopy}
               </p>
+              <Link
+                href={`${basePath}/new`}
+                className={cn(
+                  buttonVariants({ variant: "rail" }),
+                  "mt-4 h-9 gap-1.5 rounded-[4px] px-3.5 text-[12px] font-semibold"
+                )}
+              >
+                <Plus aria-hidden="true" className="size-3.5" />
+                New train
+              </Link>
             </div>
           ) : (
             <>
@@ -342,13 +388,21 @@ export function TrainWorkspace({
                               type="button"
                               variant="rail-outline"
                               size="sm"
+                              disabled
+                              title="Train details are coming soon"
+                              className="h-8 gap-1.5 rounded-[4px] px-2.5 text-[12px]"
+                            >
+                              <Eye aria-hidden="true" className="size-3.5" />
+                              View
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="rail-outline"
+                              size="sm"
                               onClick={() => startEdit(train)}
                               className="h-8 gap-1.5 rounded-[4px] px-2.5 text-[12px]"
                             >
-                              <Pencil
-                                aria-hidden="true"
-                                className="size-3.5"
-                              />
+                              <Pencil aria-hidden="true" className="size-3.5" />
                               Edit
                             </Button>
                             <Button
@@ -358,10 +412,7 @@ export function TrainWorkspace({
                               onClick={() => setDeleteTarget(train)}
                               className="h-8 gap-1.5 rounded-[4px] px-2.5 text-[12px]"
                             >
-                              <Trash2
-                                aria-hidden="true"
-                                className="size-3.5"
-                              />
+                              <Trash2 aria-hidden="true" className="size-3.5" />
                               Delete
                             </Button>
                           </div>
@@ -430,6 +481,17 @@ export function TrainWorkspace({
                         type="button"
                         variant="rail-outline"
                         size="sm"
+                        disabled
+                        title="Train details are coming soon"
+                        className="h-9 flex-1 gap-1.5 rounded-[4px] text-[12px]"
+                      >
+                        <Eye aria-hidden="true" className="size-3.5" />
+                        View
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="rail-outline"
+                        size="sm"
                         onClick={() => startEdit(train)}
                         className="h-9 flex-1 gap-1.5 rounded-[4px] text-[12px]"
                       >
@@ -469,7 +531,7 @@ export function TrainWorkspace({
               Delete {deleteTarget?.name}?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-[13px] leading-relaxed text-graphite/60">
-              This removes train {deleteTarget?.code} from the fleet. Trips that
+              This removes train {deleteTarget?.code} from the list. Trips that
               already reference it keep their own snapshot, so existing bookings
               are unaffected.
             </AlertDialogDescription>

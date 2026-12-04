@@ -317,12 +317,12 @@ export function TrainForm({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <CardTitle className="text-[19px] font-semibold tracking-[-0.02em] text-graphite">
-                {isEditing ? "Edit train" : "Train details"}
+                {isEditing ? "Edit train" : "New train"}
               </CardTitle>
               <CardDescription className="mt-1 text-[13px] leading-relaxed text-graphite/60">
                 {isEditing
                   ? `Updating ${train?.name} (${train?.code}).`
-                  : "Fields match the documented train master data. Seat layout is fixed at 2+2 for this MVP."}
+                  : "Enter the fleet details below. Seat layout is fixed at 2+2 for this MVP."}
               </CardDescription>
             </div>
             {isEditing && onCancelEdit ? (
