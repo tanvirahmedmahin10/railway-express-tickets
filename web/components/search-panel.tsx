@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { type FormEvent, useState } from "react"
+import { useRouter } from "next/navigation"
 import { ArrowLeftRight, ChevronDown, Search } from "lucide-react"
 import { motion } from "motion/react"
 
@@ -27,8 +28,10 @@ const selectClass =
   "w-full cursor-pointer appearance-none bg-transparent pr-6 text-[15px] font-medium text-graphite outline-none sm:text-base"
 
 export function SearchPanel() {
+  const router = useRouter()
   const [from, setFrom] = useState("DAC")
   const [to, setTo] = useState("CTG")
+  const [date, setDate] = useState("")
   const [turn, setTurn] = useState(0)
 
   const fromStation = STATIONS.find((station) => station.code === from)
@@ -40,10 +43,23 @@ export function SearchPanel() {
     setTurn((value) => value + 180)
   }
 
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const params = new URLSearchParams({ from, to })
+
+    if (date) {
+      params.set("date", date)
+    }
+
+    router.push(`/search?${params.toString()}`)
+  }
+
   return (
     <form
       action="/search"
       method="get"
+      onSubmit={handleSubmit}
       aria-label="Search trains"
       className="overflow-hidden rounded-[10px] border border-steel/80 bg-timetable shadow-[0_26px_60px_-34px_rgba(17,28,40,0.55)]"
     >
@@ -160,7 +176,8 @@ export function SearchPanel() {
             id="journey-date"
             name="date"
             type="date"
-            required
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
             className="mt-2 w-full min-w-0 bg-transparent font-mono text-[13px] font-medium text-graphite [color-scheme:light] outline-none sm:text-sm"
           />
         </div>
