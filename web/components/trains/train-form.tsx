@@ -4,9 +4,11 @@ import { type FormEvent, useState } from "react"
 import {
   CheckCircle2,
   CircleAlert,
+  Loader2,
   RotateCcw,
   Save,
   Train,
+  X,
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -29,37 +31,39 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
+import {
+  formatTrainRoute,
+  formatTrainSchedule,
+  isOvernightSchedule,
+  STATUS_LABELS,
+  TRAIN_STATION_SUGGESTIONS,
+  trainCreatorLabel,
+  type TrainInput,
+  type TrainRecord,
+  type TrainStatus,
+} from "@/lib/trains"
 import { cn } from "@/lib/utils"
-
-type TrainStatus = "ACTIVE" | "INACTIVE"
 
 type TrainDraft = {
   name: string
   code: string
+  origin: string
+  destination: string
+  departureTime: string
+  arrivalTime: string
   seatCapacity: string
   status: TrainStatus
 }
 
-type FieldKey = "name" | "code" | "seatCapacity"
+type FieldKey =
+  | "name"
+  | "code"
+  | "origin"
+  | "destination"
+  | "departureTime"
+  | "arrivalTime"
+  | "seatCapacity"
 type FieldErrors = Partial<Record<FieldKey, string>>
-
-type TrainPayload = {
-  name: string
-  code: string
-  seatCapacity: number
-  status: TrainStatus
-  seatLayout: {
-    pattern: "2+2"
-    columnsPerRow: 4
-    aisleAfterColumn: 2
-  }
-}
-
-const SEAT_LAYOUT = {
-  pattern: "2+2",
-  columnsPerRow: 4,
-  aisleAfterColumn: 2,
-} as const
 
 const STATUS_OPTIONS = [
   { label: "Active", value: "ACTIVE" },
@@ -69,9 +73,15 @@ const STATUS_OPTIONS = [
 const EMPTY_DRAFT: TrainDraft = {
   name: "",
   code: "",
+  origin: "",
+  destination: "",
+  departureTime: "",
+  arrivalTime: "",
   seatCapacity: "",
   status: "ACTIVE",
 }
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 const labelClass =
   "font-mono text-[10px] font-medium tracking-[0.12em] text-graphite/65 uppercase"
@@ -86,10 +96,31 @@ const triggerClass =
 
 const cardClass = "gap-0 rounded-[10px] bg-timetable py-0 ring-steel"
 
+function toDraft(train: TrainRecord | null | undefined): TrainDraft {
+  if (!train) {
+    return EMPTY_DRAFT
+  }
+
+  return {
+    name: train.name,
+    code: train.code,
+    origin: train.origin ?? "",
+    destination: train.destination ?? "",
+    departureTime: train.departureTime ?? "",
+    arrivalTime: train.arrivalTime ?? "",
+    seatCapacity: String(train.seatCapacity),
+    status: train.status,
+  }
+}
+
 function validate(draft: TrainDraft): FieldErrors {
   const errors: FieldErrors = {}
   const name = draft.name.trim()
   const code = draft.code.trim().toUpperCase()
+  const origin = draft.origin.trim()
+  const destination = draft.destination.trim()
+  const departureTime = draft.departureTime.trim()
+  const arrivalTime = draft.arrivalTime.trim()
   const capacity = Number(draft.seatCapacity)
 
   if (name.length < 2 || name.length > 80) {
@@ -98,6 +129,27 @@ function validate(draft: TrainDraft): FieldErrors {
 
   if (!/^[A-Z0-9-]{2,20}$/.test(code)) {
     errors.code = "Use 2–20 uppercase letters, digits, or hyphens."
+  }
+
+  if (origin.length < 2 || origin.length > 80) {
+    errors.origin = "Enter an origin station between 2 and 80 characters."
+  }
+
+  if (destination.length < 2 || destination.length > 80) {
+    errors.destination =
+      "Enter a destination station between 2 and 80 characters."
+  } else if (origin && origin.toLowerCase() === destination.toLowerCase()) {
+    errors.destination = "Destination must be different from origin."
+  }
+
+  if (!TIME_PATTERN.test(departureTime)) {
+    errors.departureTime = "Select a valid departure time."
+  }
+
+  if (!TIME_PATTERN.test(arrivalTime)) {
+    errors.arrivalTime = "Select a valid arrival time."
+  } else if (departureTime && departureTime === arrivalTime) {
+    errors.arrivalTime = "Arrival time must be different from departure time."
   }
 
   if (
@@ -112,81 +164,207 @@ function validate(draft: TrainDraft): FieldErrors {
   return errors
 }
 
-function toPayload(draft: TrainDraft): TrainPayload {
+function toPayload(draft: TrainDraft): TrainInput {
   return {
     name: draft.name.trim(),
     code: draft.code.trim().toUpperCase(),
+    origin: draft.origin.trim(),
+    destination: draft.destination.trim(),
+    departureTime: draft.departureTime.trim(),
+    arrivalTime: draft.arrivalTime.trim(),
     seatCapacity: Number(draft.seatCapacity),
     status: draft.status,
-    seatLayout: SEAT_LAYOUT,
   }
 }
 
-export function TrainForm() {
-  const [draft, setDraft] = useState<TrainDraft>(EMPTY_DRAFT)
+function serverErrorMessage(status: number, message?: string) {
+  if (status === 401) {
+    return "Your session expired. Sign in again to continue."
+  }
+
+  if (status === 403) {
+    return "You do not have permission to manage this train."
+  }
+
+  if (status === 409) {
+    return message ?? "A train with that code already exists."
+  }
+
+  return message ?? "Could not save the train. Try again."
+}
+
+type TrainApiResponse = {
+  data?: TrainRecord
+  error?: { message?: string }
+}
+
+export function TrainForm({
+  train = null,
+  onSaved,
+  onCancelEdit,
+}: {
+  train?: TrainRecord | null
+  onSaved?: (train: TrainRecord) => void
+  onCancelEdit?: () => void
+}) {
+  const [draft, setDraft] = useState<TrainDraft>(() => toDraft(train))
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [payload, setPayload] = useState<TrainPayload | null>(null)
+  const [saved, setSaved] = useState<TrainRecord | null>(null)
+  const [savedMode, setSavedMode] = useState<"create" | "update" | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const isEditing = Boolean(train)
+
+  // React's "adjust state when a prop changes" pattern: sync the draft when
+  // the parent selects a different train, without an effect-driven render.
+  const trainId = train?.id ?? null
+  const [syncedTrainId, setSyncedTrainId] = useState<string | null>(trainId)
+
+  if (trainId !== syncedTrainId) {
+    setSyncedTrainId(trainId)
+    setDraft(toDraft(train))
+    setErrors({})
+    setError(null)
+
+    if (train) {
+      setSaved(null)
+      setSavedMode(null)
+    }
+  }
 
   const capacity = Number(draft.seatCapacity)
   const rows =
     Number.isInteger(capacity) && capacity > 0 ? Math.ceil(capacity / 4) : null
+  const overnight = isOvernightSchedule(draft.departureTime, draft.arrivalTime)
 
   function update<K extends keyof TrainDraft>(key: K, value: TrainDraft[K]) {
     setDraft((current) => ({ ...current, [key]: value }))
-    setPayload(null)
+    setSaved(null)
+    setSavedMode(null)
+    setError(null)
 
-    if (key === "name" || key === "code" || key === "seatCapacity") {
-      setErrors((current) => ({ ...current, [key]: undefined }))
+    if (key !== "status") {
+      setErrors((current) => ({
+        ...current,
+        [key]: undefined,
+        ...(key === "origin" ? { destination: undefined } : {}),
+        ...(key === "departureTime" ? { arrivalTime: undefined } : {}),
+      }))
     }
   }
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const nextErrors = validate(draft)
     setErrors(nextErrors)
-    setPayload(null)
+    setError(null)
 
     if (Object.keys(nextErrors).length > 0) {
       return
     }
 
-    // The save endpoint is intentionally not wired yet. When it is ready,
-    // POST this payload to /api/admin/trains from here.
-    setPayload(toPayload(draft))
+    setSaving(true)
+
+    try {
+      const response = await fetch(
+        train
+          ? `/api/v1/admin/trains/${train.id}`
+          : "/api/v1/admin/trains",
+        {
+          method: train ? "PATCH" : "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(toPayload(draft)),
+        }
+      )
+      const body = (await response
+        .json()
+        .catch(() => null)) as TrainApiResponse | null
+
+      if (!response.ok || !body?.data) {
+        setError(serverErrorMessage(response.status, body?.error?.message))
+        return
+      }
+
+      const savedTrain = body.data
+
+      setSaved(savedTrain)
+      setSavedMode(train ? "update" : "create")
+      setDraft(train ? toDraft(savedTrain) : EMPTY_DRAFT)
+      onSaved?.(savedTrain)
+    } catch {
+      setError(
+        "Could not reach the server. Check your connection and try again."
+      )
+    } finally {
+      setSaving(false)
+    }
   }
 
   function reset() {
-    setDraft(EMPTY_DRAFT)
+    setDraft(toDraft(train))
     setErrors({})
-    setPayload(null)
+    setSaved(null)
+    setSavedMode(null)
+    setError(null)
   }
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]">
-      <Card className={cardClass}>
+      <Card id="train-form-card" className={cardClass}>
         <CardHeader className="border-b border-steel-soft px-6 py-5">
-          <CardTitle className="text-[19px] font-semibold tracking-[-0.02em] text-graphite">
-            Train details
-          </CardTitle>
-          <CardDescription className="text-[13px] leading-relaxed text-graphite/60">
-            Fields match the documented train master data. Seat layout is fixed
-            at 2+2 for this MVP.
-          </CardDescription>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle className="text-[19px] font-semibold tracking-[-0.02em] text-graphite">
+                {isEditing ? "Edit train" : "Train details"}
+              </CardTitle>
+              <CardDescription className="mt-1 text-[13px] leading-relaxed text-graphite/60">
+                {isEditing
+                  ? `Updating ${train?.name} (${train?.code}).`
+                  : "Fields match the documented train master data. Seat layout is fixed at 2+2 for this MVP."}
+              </CardDescription>
+            </div>
+            {isEditing && onCancelEdit ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onCancelEdit}
+                className="h-8 gap-1.5 rounded-[4px] px-2.5 text-[12px] text-graphite/60"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+                Cancel edit
+              </Button>
+            ) : null}
+          </div>
         </CardHeader>
 
         <CardContent className="px-6 py-6">
-          {payload ? (
+          {error ? (
+            <Alert variant="destructive" className="mb-6">
+              <CircleAlert aria-hidden="true" />
+              <AlertTitle className="text-[13px] font-semibold">
+                Could not save the train
+              </AlertTitle>
+              <AlertDescription className="text-[12px] leading-relaxed">
+                {error}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {saved ? (
             <Alert className="mb-6 border-signal/25 bg-signal-soft text-graphite">
               <CheckCircle2 className="text-signal" aria-hidden="true" />
               <AlertTitle className="text-[13px] font-semibold text-graphite">
-                Form is ready — not saved yet
+                {savedMode === "update" ? "Train updated" : "Train saved"}
               </AlertTitle>
               <AlertDescription className="text-[12px] leading-relaxed text-graphite/70">
-                {payload.name} ({payload.code}) · {payload.seatCapacity} seats ·{" "}
-                {payload.status === "ACTIVE" ? "Active" : "Inactive"} · 2+2
-                layout. The database endpoint is not connected, so this preview
-                only confirms the captured values.
+                {saved.name} ({saved.code}) ·{" "}
+                {formatTrainRoute(saved.origin, saved.destination)} ·{" "}
+                {formatTrainSchedule(saved.departureTime, saved.arrivalTime)}{" "}
+                BST · {saved.seatCapacity} seats · {STATUS_LABELS[saved.status]}
+                . Created by {trainCreatorLabel(saved.createdBy)} (
+                {saved.createdBy.role}).
               </AlertDescription>
             </Alert>
           ) : null}
@@ -265,6 +443,166 @@ export function TrainForm() {
 
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
+                <Label htmlFor="train-origin" className={labelClass}>
+                  Origin
+                </Label>
+                <Input
+                  id="train-origin"
+                  name="origin"
+                  list="train-station-options"
+                  value={draft.origin}
+                  onChange={(event) => update("origin", event.target.value)}
+                  maxLength={80}
+                  autoComplete="off"
+                  aria-invalid={Boolean(errors.origin)}
+                  aria-describedby={
+                    errors.origin ? "train-origin-error" : undefined
+                  }
+                  placeholder="e.g. Dhaka"
+                  className={cn(inputClass, "mt-2")}
+                />
+                {errors.origin ? (
+                  <p
+                    id="train-origin-error"
+                    className="mt-1.5 flex items-center gap-1.5 text-[12px] text-destructive"
+                  >
+                    <CircleAlert
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    {errors.origin}
+                  </p>
+                ) : (
+                  <p className={helperClass}>Starting station name.</p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="train-destination" className={labelClass}>
+                  Destination
+                </Label>
+                <Input
+                  id="train-destination"
+                  name="destination"
+                  list="train-station-options"
+                  value={draft.destination}
+                  onChange={(event) =>
+                    update("destination", event.target.value)
+                  }
+                  maxLength={80}
+                  autoComplete="off"
+                  aria-invalid={Boolean(errors.destination)}
+                  aria-describedby={
+                    errors.destination ? "train-destination-error" : undefined
+                  }
+                  placeholder="e.g. Chattogram"
+                  className={cn(inputClass, "mt-2")}
+                />
+                {errors.destination ? (
+                  <p
+                    id="train-destination-error"
+                    className="mt-1.5 flex items-center gap-1.5 text-[12px] text-destructive"
+                  >
+                    <CircleAlert
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    {errors.destination}
+                  </p>
+                ) : (
+                  <p className={helperClass}>
+                    Final station name. Must differ from origin.
+                  </p>
+                )}
+              </div>
+
+              <datalist id="train-station-options">
+                {TRAIN_STATION_SUGGESTIONS.map((station) => (
+                  <option key={station} value={station} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="train-departure-time" className={labelClass}>
+                  Departure time (BST)
+                </Label>
+                <Input
+                  id="train-departure-time"
+                  name="departureTime"
+                  type="time"
+                  value={draft.departureTime}
+                  onChange={(event) =>
+                    update("departureTime", event.target.value)
+                  }
+                  aria-invalid={Boolean(errors.departureTime)}
+                  aria-describedby={
+                    errors.departureTime
+                      ? "train-departure-time-error"
+                      : undefined
+                  }
+                  className={cn(inputClass, "mt-2 font-mono [color-scheme:light]")}
+                />
+                {errors.departureTime ? (
+                  <p
+                    id="train-departure-time-error"
+                    className="mt-1.5 flex items-center gap-1.5 text-[12px] text-destructive"
+                  >
+                    <CircleAlert
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    {errors.departureTime}
+                  </p>
+                ) : (
+                  <p className={helperClass}>
+                    Asia/Dhaka local departure time (24-hour).
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="train-arrival-time" className={labelClass}>
+                  Arrival time (BST)
+                </Label>
+                <Input
+                  id="train-arrival-time"
+                  name="arrivalTime"
+                  type="time"
+                  value={draft.arrivalTime}
+                  onChange={(event) =>
+                    update("arrivalTime", event.target.value)
+                  }
+                  aria-invalid={Boolean(errors.arrivalTime)}
+                  aria-describedby={
+                    errors.arrivalTime ? "train-arrival-time-error" : undefined
+                  }
+                  className={cn(inputClass, "mt-2 font-mono [color-scheme:light]")}
+                />
+                {errors.arrivalTime ? (
+                  <p
+                    id="train-arrival-time-error"
+                    className="mt-1.5 flex items-center gap-1.5 text-[12px] text-destructive"
+                  >
+                    <CircleAlert
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    {errors.arrivalTime}
+                  </p>
+                ) : (
+                  <p className={helperClass}>
+                    {overnight
+                      ? "Overnight arrival (+1 day in Asia/Dhaka)."
+                      : "Asia/Dhaka local arrival time (24-hour)."}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
                 <Label htmlFor="seat-capacity" className={labelClass}>
                   Seat capacity
                 </Label>
@@ -300,7 +638,8 @@ export function TrainForm() {
                   </p>
                 ) : (
                   <p className={helperClass}>
-                    1–100 seats, single class. {rows ? `${rows} rows at 4 per row.` : ""}
+                    1–100 seats, single class.{" "}
+                    {rows ? `${rows} rows at 4 per row.` : ""}
                   </p>
                 )}
               </div>
@@ -342,22 +681,34 @@ export function TrainForm() {
               <Button
                 type="submit"
                 variant="rail"
+                disabled={saving}
                 className="h-11 gap-2 rounded-[4px] px-5 text-[14px] font-semibold"
               >
-                <Save aria-hidden="true" className="size-4" />
-                Save train
+                {saving ? (
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                ) : (
+                  <Save aria-hidden="true" className="size-4" />
+                )}
+                {saving
+                  ? "Saving…"
+                  : isEditing
+                    ? "Save changes"
+                    : "Save train"}
               </Button>
               <Button
                 type="button"
                 variant="rail-outline"
                 onClick={reset}
+                disabled={saving}
                 className="h-11 gap-2 rounded-[4px] px-4 text-[14px] font-semibold"
               >
                 <RotateCcw aria-hidden="true" className="size-4" />
-                Reset
+                {isEditing ? "Discard changes" : "Reset"}
               </Button>
-              <p className="text-[11px] leading-relaxed text-graphite/45 sm:ml-auto sm:max-w-[24ch] sm:text-right">
-                Submitting only validates. No database call is made yet.
+              <p className="text-[11px] leading-relaxed text-graphite/45 sm:ml-auto sm:max-w-[30ch] sm:text-right">
+                {isEditing
+                  ? "Only the creator and admins can change this train."
+                  : "Your account is stored as the creator of this train."}
               </p>
             </div>
           </form>
@@ -461,11 +812,8 @@ export function TrainForm() {
               bookings remain valid.
             </Note>
             <Note>
-              This page stops at validation. Wire the form payload to{" "}
-              <span className="font-mono text-[11px] text-graphite/70">
-                POST /api/admin/trains
-              </span>{" "}
-              when the endpoint is ready.
+              Operators only see and manage trains they created. Admins see the
+              whole fleet and can edit or delete any train.
             </Note>
           </CardContent>
         </Card>

@@ -405,7 +405,8 @@ paths:
   /admin/trains:
     get:
       tags: [Trains]
-      summary: List trains (Admin)
+      summary: List trains (Operator: own, Admin: all)
+      description: Operators only receive trains where `createdBy.userId` matches their session; admins receive every train.
       security:
         - cookieAuth: []
       parameters:
@@ -443,8 +444,8 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
     post:
       tags: [Trains]
-      summary: Create a train (Admin)
-      description: Capacity is 1..100 single flat class with fixed 2+2 seat layout.
+      summary: Create a train (Operator, Admin)
+      description: Capacity is 1..100 single flat class with fixed 2+2 seat layout. The server stores a `createdBy` snapshot from the authenticated session; operators can only manage the records they create.
       security:
         - cookieAuth: []
       requestBody:
@@ -467,6 +468,8 @@ paths:
                   type: integer
                   minimum: 1
                   maximum: 100
+                status:
+                  $ref: '#/components/schemas/ActiveInactiveStatus'
       responses:
         '201':
           description: Train created.
@@ -490,7 +493,8 @@ paths:
   /admin/trains/{trainId}:
     get:
       tags: [Trains]
-      summary: Get train details (Admin)
+      summary: Get train details (Operator: own, Admin: any)
+      description: Operators get 404 for a train they did not create, so existence is not leaked.
       security:
         - cookieAuth: []
       parameters:
@@ -520,8 +524,8 @@ paths:
           $ref: '#/components/responses/NotFoundError'
     patch:
       tags: [Trains]
-      summary: Update a train (Admin)
-      description: Setting status to INACTIVE is always allowed even when existing booked trips reference this train.
+      summary: Update a train (Operator: own, Admin: any)
+      description: Setting status to INACTIVE is always allowed even when existing booked trips reference this train. Operators get 404 for a train they did not create.
       security:
         - cookieAuth: []
       parameters:
@@ -573,6 +577,41 @@ paths:
           $ref: '#/components/responses/NotFoundError'
         '409':
           $ref: '#/components/responses/ConflictError'
+    delete:
+      tags: [Trains]
+      summary: Delete a train (Operator: own, Admin: any)
+      description: Operators can delete only trains they created; admins can delete any train. Existing trips keep their embedded train snapshot.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: trainId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Train deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id]
+                    properties:
+                      id:
+                        $ref: '#/components/schemas/ObjectId'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
 
   # =========================================================================
   # MODULE 4: ROUTES
@@ -2211,9 +2250,9 @@ components:
 
     Train:
       type: object
-      required: [_id, name, code, seatCapacity, seatLayout, status, createdAt, updatedAt]
+      required: [id, name, code, seatCapacity, seatLayout, status, createdBy, createdAt, updatedAt]
       properties:
-        _id:
+        id:
           $ref: '#/components/schemas/ObjectId'
         name:
           type: string
@@ -2227,12 +2266,29 @@ components:
           $ref: '#/components/schemas/SeatLayoutConfig'
         status:
           $ref: '#/components/schemas/ActiveInactiveStatus'
+        createdBy:
+          $ref: '#/components/schemas/TrainCreator'
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+
+    TrainCreator:
+      type: object
+      description: Snapshot of the account that created the train, captured at creation time.
+      required: [userId, name, email, role]
+      properties:
+        userId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
 
     RouteStopInput:
       type: object

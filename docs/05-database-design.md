@@ -193,6 +193,11 @@ Master registry of train identities and flat single-class seat configurations (`
 | `seatLayout.columnsPerRow` | `Number (Int)` | Required integer, fixed `4`. |
 | `seatLayout.aisleAfterColumn` | `Number (Int)` | Required integer, fixed `2` (seats `1,2` \| aisle \| `3,4` per row; up to 25 rows). |
 | `status` | `String` | Required enum: `"ACTIVE"` \| `"INACTIVE"`, default `"ACTIVE"`. May be set to `"INACTIVE"` even if existing booked Trips reference this train (blocks *new* trip creation only). |
+| `createdBy` | `Object` | Required creator snapshot, written by the API from the authenticated session. |
+| `createdBy.userId` | `String` | Required Better Auth `user.id` of the creator. Operators are scoped to `{ "createdBy.userId": self }` for read/update/delete; Admins are not scoped. |
+| `createdBy.name` | `String` | Required display-name snapshot at creation time. |
+| `createdBy.email` | `String` | Required email snapshot at creation time. |
+| `createdBy.role` | `String` | Required role snapshot at creation time (`"operator"` \| `"admin"`). |
 | `createdAt`, `updatedAt` | `Date` | Auto-managed UTC timestamps. |
 
 ---
@@ -414,6 +419,7 @@ All indexes **must be pre-created before production traffic** via an initializat
 | **`stations`** | `{ code: 1 }` | **`unique: true`** | Guarantees unique uppercase station short codes (`FR-ADM-01`). |
 | **`stations`** | `{ status: 1, name: 1 }` | standard | Fast alphabetical dropdown population for active stations in search/admin forms. |
 | **`trains`** | `{ code: 1 }` | **`unique: true`** | Guarantees unique train codes/numbers (`FR-ADM-02`). |
+| **`trains`** | `{ "createdBy.userId": 1, createdAt: -1 }` | standard | Powers the operator-scoped train list (only records created by the signed-in operator) sorted newest-first. |
 | **`routes`** | `{ code: 1 }` | **`unique: true`** | Guarantees unique route template codes (`FR-ADM-03`). |
 | **`routes`** | `{ "stops.stationId": 1 }` | multikey | Fast referential-integrity check before allowing Admin to delete a Station (`FR-ADM-01`). |
 

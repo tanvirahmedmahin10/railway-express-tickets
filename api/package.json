@@ -9,6 +9,7 @@
     "start": "node dist/server.ts",
     "typescript": "tsc --noEmit",
     "grant-role": "tsx src/scripts/grant-role.ts",
+    "init-indexes": "tsx src/scripts/init-indexes.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

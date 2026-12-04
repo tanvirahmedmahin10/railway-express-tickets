@@ -77,6 +77,13 @@ const WORKSPACE_LINKS: WorkspaceLink[] = [
     roles: ["operator", "admin"],
   },
   {
+    href: "/operator/trains",
+    label: "My trains",
+    description: "Add and manage your fleet",
+    icon: Train,
+    roles: ["operator"],
+  },
+  {
     href: "/admin",
     label: "Admin overview",
     description: "Confirmed-only KPIs",
