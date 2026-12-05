@@ -2,13 +2,14 @@
 
 import { type FormEvent, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeftRight, ChevronDown, Search } from "lucide-react"
+import { ArrowLeftRight, Search, X } from "lucide-react"
 import { motion } from "motion/react"
 
 import { cn } from "@/lib/utils"
 
-const STATIONS = [
+export const SEARCH_STATIONS = [
   { code: "DAC", name: "Dhaka" },
+  { code: "BHB", name: "Bhairab" },
   { code: "CMM", name: "Cumilla" },
   { code: "FNI", name: "Feni" },
   { code: "CTG", name: "Chattogram" },
@@ -18,24 +19,71 @@ const STATIONS = [
   { code: "CXB", name: "Cox's Bazar" },
 ] as const
 
+export type SearchCriteria = {
+  from: string
+  to: string
+  date: string
+  q: string
+}
+
+export function stationNameFromCode(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    return ""
+  }
+
+  const upper = trimmed.toUpperCase()
+  const match = SEARCH_STATIONS.find((station) => station.code === upper)
+  return match ? match.name : trimmed
+}
+
+function stationCodeHint(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    return "ANY"
+  }
+
+  const lower = trimmed.toLowerCase()
+  const match = SEARCH_STATIONS.find(
+    (station) =>
+      station.code.toLowerCase() === lower ||
+      station.name.toLowerCase() === lower ||
+      station.name.toLowerCase().startsWith(lower)
+  )
+
+  return match ? match.code : "TEXT"
+}
+
 const labelClass =
   "font-mono text-[10px] font-medium tracking-[0.12em] text-graphite/65 uppercase"
 
 const fieldClass =
   "relative min-w-0 px-4 py-3.5 transition-colors focus-within:bg-concourse/70 focus-within:ring-2 focus-within:ring-signal focus-within:ring-inset sm:px-5"
 
-const selectClass =
-  "w-full cursor-pointer appearance-none bg-transparent pr-6 text-[15px] font-medium text-graphite outline-none sm:text-base"
+const stationInputClass =
+  "w-full min-w-0 bg-transparent pr-7 text-[15px] font-medium text-graphite placeholder:font-normal placeholder:text-graphite/40 outline-none sm:text-base"
 
-export function SearchPanel() {
+export function SearchPanel({
+  initialFrom = "",
+  initialTo = "",
+  initialDate = "",
+  initialQuery = "",
+  loading = false,
+  onSearch,
+}: {
+  initialFrom?: string
+  initialTo?: string
+  initialDate?: string
+  initialQuery?: string
+  loading?: boolean
+  onSearch?: (criteria: SearchCriteria) => void
+} = {}) {
   const router = useRouter()
-  const [from, setFrom] = useState("DAC")
-  const [to, setTo] = useState("CTG")
-  const [date, setDate] = useState("")
+  const [from, setFrom] = useState<string>(stationNameFromCode(initialFrom))
+  const [to, setTo] = useState<string>(stationNameFromCode(initialTo))
+  const [date, setDate] = useState<string>(initialDate)
+  const [query, setQuery] = useState<string>(initialQuery)
   const [turn, setTurn] = useState(0)
-
-  const fromStation = STATIONS.find((station) => station.code === from)
-  const toStation = STATIONS.find((station) => station.code === to)
 
   function swapStations() {
     setFrom(to)
@@ -46,13 +94,42 @@ export function SearchPanel() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    const params = new URLSearchParams({ from, to })
+    const trimmedFrom = from.trim()
+    const trimmedTo = to.trim()
+    const trimmedQuery = query.trim()
+    const params = new URLSearchParams()
+
+    if (trimmedFrom) {
+      params.set("from", trimmedFrom)
+    }
+
+    if (trimmedTo) {
+      params.set("to", trimmedTo)
+    }
 
     if (date) {
       params.set("date", date)
     }
 
-    router.push(`/search?${params.toString()}`)
+    if (trimmedQuery) {
+      params.set("q", trimmedQuery)
+    }
+
+    params.set("searched", "1")
+    const targetUrl = `/search?${params.toString()}`
+
+    if (onSearch) {
+      router.replace(targetUrl, { scroll: false })
+      onSearch({
+        from: trimmedFrom,
+        to: trimmedTo,
+        date,
+        q: trimmedQuery,
+      })
+      return
+    }
+
+    router.push(targetUrl)
   }
 
   return (
@@ -85,30 +162,32 @@ export function SearchPanel() {
               aria-hidden="true"
               className="font-mono text-[10px] font-medium text-signal"
             >
-              {fromStation?.code}
+              {stationCodeHint(from)}
             </span>
           </div>
-          <div className="relative mt-1.5">
-            <select
+          <div className="relative mt-1.5 flex items-center">
+            <input
               id="from-station"
               name="from"
+              type="text"
+              list="search-station-options"
               value={from}
               onChange={(event) => setFrom(event.target.value)}
-              className={selectClass}
-            >
-              {STATIONS.filter((station) => station.code !== to).map(
-                (station) => (
-                  <option key={station.code} value={station.code}>
-                    {station.name}
-                  </option>
-                )
-              )}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 right-0 size-4 -translate-y-1/2 text-graphite/40"
-              strokeWidth={1.8}
+              maxLength={80}
+              autoComplete="off"
+              placeholder="Any origin (e.g. Dhaka)"
+              className={stationInputClass}
             />
+            {from ? (
+              <button
+                type="button"
+                onClick={() => setFrom("")}
+                aria-label="Clear origin station"
+                className="absolute right-0 flex size-6 items-center justify-center rounded-[4px] text-graphite/45 transition-colors hover:bg-steel-soft hover:text-graphite focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -136,32 +215,40 @@ export function SearchPanel() {
               aria-hidden="true"
               className="font-mono text-[10px] font-medium text-signal"
             >
-              {toStation?.code}
+              {stationCodeHint(to)}
             </span>
           </div>
-          <div className="relative mt-1.5">
-            <select
+          <div className="relative mt-1.5 flex items-center">
+            <input
               id="to-station"
               name="to"
+              type="text"
+              list="search-station-options"
               value={to}
               onChange={(event) => setTo(event.target.value)}
-              className={selectClass}
-            >
-              {STATIONS.filter((station) => station.code !== from).map(
-                (station) => (
-                  <option key={station.code} value={station.code}>
-                    {station.name}
-                  </option>
-                )
-              )}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 right-0 size-4 -translate-y-1/2 text-graphite/40"
-              strokeWidth={1.8}
+              maxLength={80}
+              autoComplete="off"
+              placeholder="Any destination (e.g. Chattogram)"
+              className={stationInputClass}
             />
+            {to ? (
+              <button
+                type="button"
+                onClick={() => setTo("")}
+                aria-label="Clear destination station"
+                className="absolute right-0 flex size-6 items-center justify-center rounded-[4px] text-graphite/45 transition-colors hover:bg-steel-soft hover:text-graphite focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+              </button>
+            ) : null}
           </div>
         </div>
+
+        <datalist id="search-station-options">
+          {SEARCH_STATIONS.map((station) => (
+            <option key={station.code} value={station.name} />
+          ))}
+        </datalist>
 
         <div
           className={cn(
@@ -184,15 +271,53 @@ export function SearchPanel() {
 
         <button
           type="submit"
-          className="group/cta col-span-2 flex min-h-[64px] items-center justify-center gap-2.5 border-t border-steel/80 bg-signal px-6 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-signal-deep focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none focus-visible:ring-inset active:bg-signal-deep sm:col-span-1 lg:col-span-1 lg:min-h-0 lg:border-t-0 lg:border-l lg:border-steel/80"
+          disabled={loading}
+          className="group/cta col-span-2 flex min-h-[64px] items-center justify-center gap-2.5 border-t border-steel/80 bg-signal px-6 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-signal-deep focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none focus-visible:ring-inset active:bg-signal-deep disabled:cursor-not-allowed disabled:opacity-75 sm:col-span-1 lg:col-span-1 lg:min-h-0 lg:border-t-0 lg:border-l lg:border-steel/80"
         >
           <Search
             aria-hidden="true"
             className="size-[18px] transition-transform duration-300 group-hover/cta:-rotate-6"
             strokeWidth={2}
           />
-          Search trains
+          {loading ? "Loading…" : "Search trains"}
         </button>
+      </div>
+
+      <div
+        className={cn(
+          fieldClass,
+          "flex items-center gap-3 border-t border-steel/80 bg-concourse/35 py-3"
+        )}
+      >
+        <Search
+          aria-hidden="true"
+          className="size-4 shrink-0 text-graphite/45"
+          strokeWidth={1.8}
+        />
+        <label htmlFor="train-keyword" className="sr-only">
+          Search by train name, code, or station
+        </label>
+        <input
+          id="train-keyword"
+          name="q"
+          type="text"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          maxLength={100}
+          autoComplete="off"
+          placeholder="Optional: type a train name, number, or station (e.g. Suborna, 701, Sylhet)…"
+          className="w-full min-w-0 bg-transparent text-[14px] text-graphite placeholder:text-graphite/45 outline-none"
+        />
+        {query ? (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Clear search text"
+            className="flex size-7 shrink-0 items-center justify-center rounded-[4px] text-graphite/50 transition-colors hover:bg-steel-soft hover:text-graphite focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none"
+          >
+            <X aria-hidden="true" className="size-3.5" />
+          </button>
+        ) : null}
       </div>
     </form>
   )

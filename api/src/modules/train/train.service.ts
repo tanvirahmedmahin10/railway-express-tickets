@@ -63,6 +63,30 @@ export interface TrainPatch {
   status?: TrainStatus
 }
 
+export interface PublicTrainDTO {
+  id: string
+  name: string
+  code: string
+  origin: string
+  destination: string
+  departureTime: string
+  arrivalTime: string
+  seatCapacity: number
+  seatLayout: TrainSeatLayout
+  status: TrainStatus
+}
+
+export interface ListPublicTrainsQuery {
+  origin?: string
+  destination?: string
+  search?: string
+}
+
+export interface ListPublicTrainsResult {
+  trains: PublicTrainDTO[]
+  totalItems: number
+}
+
 export interface ListTrainsResult {
   trains: TrainDTO[]
   totalItems: number
@@ -232,6 +256,97 @@ export function ensureTrainIndexes(): Promise<void> {
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+const STATION_CODE_TO_NAME: Record<string, string> = {
+  DAC: "Dhaka",
+  DHK: "Dhaka",
+  CTG: "Chattogram",
+  CGP: "Chattogram",
+  CMM: "Cumilla",
+  CML: "Cumilla",
+  FNI: "Feni",
+  BHB: "Bhairab",
+  SYL: "Sylhet",
+  RJSH: "Rajshahi",
+  RJH: "Rajshahi",
+  KHL: "Khulna",
+  CXB: "Cox's Bazar",
+}
+
+function resolveStationFilter(value?: string): string {
+  const trimmed = value?.trim() ?? ""
+  if (!trimmed) {
+    return ""
+  }
+
+  return STATION_CODE_TO_NAME[trimmed.toUpperCase()] ?? trimmed
+}
+
+function toPublicTrainDTO(train: TrainDocument): PublicTrainDTO {
+  return {
+    id: train._id.toHexString(),
+    name: train.name,
+    code: train.code,
+    origin: normalizeStoredStation(train.origin),
+    destination: normalizeStoredStation(train.destination),
+    departureTime: normalizeStoredTime(train.departureTime),
+    arrivalTime: normalizeStoredTime(train.arrivalTime),
+    seatCapacity: train.seatCapacity,
+    seatLayout: train.seatLayout,
+    status: train.status,
+  }
+}
+
+export async function listPublicTrains(
+  query: ListPublicTrainsQuery = {}
+): Promise<ListPublicTrainsResult> {
+  await ensureTrainIndexes()
+
+  const filter: Filter<TrainDocument> = {}
+  const origin = resolveStationFilter(query.origin)
+  const destination = resolveStationFilter(query.destination)
+  const term = query.search?.trim() ?? ""
+
+  if (origin) {
+    filter.origin = new RegExp(escapeRegExp(origin), "i")
+  }
+
+  if (destination) {
+    filter.destination = new RegExp(escapeRegExp(destination), "i")
+  }
+
+  if (term) {
+    const pattern = new RegExp(escapeRegExp(term), "i")
+    filter.$or = [
+      { name: pattern },
+      { code: pattern },
+      { origin: pattern },
+      { destination: pattern },
+    ]
+  }
+
+  const trains = await trainCollection
+    .find(filter)
+    .sort({ departureTime: 1, name: 1, _id: 1 })
+    .toArray()
+
+  return {
+    trains: trains.map((train) => toPublicTrainDTO(train)),
+    totalItems: trains.length,
+  }
+}
+
+export async function getPublicTrainById(
+  trainId: string
+): Promise<PublicTrainDTO | null> {
+  await ensureTrainIndexes()
+
+  const train = await trainCollection.findOne({
+    _id: new ObjectId(trainId),
+  })
+
+  return train ? toPublicTrainDTO(train) : null
 }
 
 function toTrainDTO(train: TrainDocument): TrainDTO {

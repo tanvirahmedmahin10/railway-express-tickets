@@ -5,10 +5,17 @@ import { requireRole } from "../../middleware/require-role.ts"
 import {
   createTrainHandler,
   deleteTrainHandler,
+  getPublicTrainHandler,
   getTrainHandler,
+  listPublicTrainsHandler,
   listTrainsHandler,
   updateTrainHandler,
 } from "./train.controller.ts"
+
+export const publicTrainRouter = Router()
+
+publicTrainRouter.get("/", listPublicTrainsHandler)
+publicTrainRouter.get("/:trainId", getPublicTrainHandler)
 
 export const trainRouter = Router()
 

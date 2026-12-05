@@ -6,7 +6,9 @@ import { isTrainStatus, type TrainStatus } from "./train.model.ts"
 import {
   createTrain,
   deleteTrain,
+  getPublicTrainById,
   getTrainById,
+  listPublicTrains,
   listTrains,
   updateTrain,
   type TrainActor,
@@ -303,6 +305,66 @@ function sendNotFound(res: Response) {
       message: "No train exists with that id, or it belongs to another operator.",
     },
   })
+}
+
+function readQueryText(value: unknown): string {
+  const raw = Array.isArray(value) ? value[0] : value
+  return typeof raw === "string" ? raw.trim().slice(0, 100) : ""
+}
+
+export async function listPublicTrainsHandler(req: Request, res: Response) {
+  const origin = readQueryText(req.query.origin ?? req.query.from)
+  const destination = readQueryText(req.query.destination ?? req.query.to)
+  const search = readQueryText(req.query.q ?? req.query.search)
+
+  try {
+    const { trains, totalItems } = await listPublicTrains({
+      origin,
+      destination,
+      search,
+    })
+
+    res.json({
+      data: trains,
+      pagination: {
+        page: 1,
+        limit: totalItems,
+        totalItems,
+        totalPages: totalItems > 0 ? 1 : 0,
+        hasPrevPage: false,
+        hasNextPage: false,
+      },
+    })
+  } catch {
+    sendInternalError(res, "Could not load trains.")
+  }
+}
+
+export async function getPublicTrainHandler(req: Request, res: Response) {
+  const trainId = readTrainId(req)
+
+  if (!trainId) {
+    sendValidationError(res, "Train id must be a valid ObjectId.")
+    return
+  }
+
+  try {
+    const train = await getPublicTrainById(trainId)
+
+    if (!train) {
+      res.status(404).json({
+        error: {
+          code: "TRAIN_NOT_FOUND",
+          message: "No train exists with that id.",
+        },
+      })
+      return
+    }
+
+    res.json({ data: train })
+  } catch {
+    sendInternalError(res, "Could not load the train.")
+  }
 }
 
 export async function listTrainsHandler(req: Request, res: Response) {

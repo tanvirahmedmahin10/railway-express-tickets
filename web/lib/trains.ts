@@ -13,7 +13,7 @@ export type TrainCreator = {
   role: string
 }
 
-export type TrainRecord = {
+export type PublicTrainRecord = {
   id: string
   name: string
   code: string
@@ -24,6 +24,9 @@ export type TrainRecord = {
   seatCapacity: number
   seatLayout: TrainSeatLayout
   status: TrainStatus
+}
+
+export type TrainRecord = PublicTrainRecord & {
   createdBy: TrainCreator
   createdAt: string
   updatedAt: string
@@ -82,6 +85,37 @@ export function isOvernightSchedule(
   arrivalTime: string
 ) {
   return Boolean(departureTime && arrivalTime && arrivalTime < departureTime)
+}
+
+function toMinutes(value: string) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim())
+  if (!match) {
+    return null
+  }
+
+  return Number(match[1]) * 60 + Number(match[2])
+}
+
+export function formatScheduleDuration(
+  departureTime: string,
+  arrivalTime: string
+) {
+  const dep = toMinutes(departureTime)
+  const arr = toMinutes(arrivalTime)
+
+  if (dep === null || arr === null || dep === arr) {
+    return "—"
+  }
+
+  const diff = arr > dep ? arr - dep : 24 * 60 - dep + arr
+  const hours = Math.floor(diff / 60)
+  const minutes = diff % 60
+
+  if (hours === 0) {
+    return `${minutes}m`
+  }
+
+  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`
 }
 
 export function formatTrainRoute(origin: string, destination: string) {
