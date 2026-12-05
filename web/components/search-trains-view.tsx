@@ -5,15 +5,12 @@ import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   ArrowRight,
-  Calendar,
-  Check,
   CircleAlert,
   Clock,
   Loader2,
   RotateCcw,
   TrainFront,
   Users,
-  X,
 } from "lucide-react"
 
 import {
@@ -92,7 +89,6 @@ export function SearchTrainsView({
   const [panelVersion, setPanelVersion] = useState(0)
   const [trains, setTrains] = useState<PublicTrainRecord[]>([])
   const [totalCount, setTotalCount] = useState<number | null>(null)
-  const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<SortOption>("departure")
   const [activeOnly, setActiveOnly] = useState(false)
   const [requestToken, setRequestToken] = useState(autoLoad ? 1 : 0)
@@ -128,9 +124,6 @@ export function SearchTrainsView({
         const loadedTrains = body?.data ?? []
         setTrains(loadedTrains)
         setTotalCount(body?.pagination?.totalItems ?? loadedTrains.length)
-        setSelectedTrainId((current) =>
-          current && loadedTrains.some((t) => t.id === current) ? current : null
-        )
       } catch {
         if (!controller.signal.aborted) {
           setError(
@@ -188,11 +181,6 @@ export function SearchTrainsView({
     })
   }, [trains, activeOnly, sortBy])
 
-  const selectedTrain = useMemo(
-    () => trains.find((train) => train.id === selectedTrainId) ?? null,
-    [trains, selectedTrainId]
-  )
-
   const hasFilters = Boolean(
     criteria.from || criteria.to || criteria.q.trim() || activeOnly
   )
@@ -215,7 +203,7 @@ export function SearchTrainsView({
   }
 
   return (
-    <div className={cn("space-y-6", selectedTrain && "pb-24")}>
+    <div className="space-y-6">
       <SearchPanel
         key={`${panelVersion}|${initialFrom}|${initialTo}|${initialDate}|${initialQuery}`}
         initialFrom={criteria.from}
@@ -372,17 +360,13 @@ export function SearchTrainsView({
                   train.arrivalTime
                 )
                 const rows = Math.ceil(train.seatCapacity / 4)
-                const isSelected = selectedTrainId === train.id
                 const isActive = train.status === "ACTIVE"
 
                 return (
                   <article
                     key={train.id}
                     className={cn(
-                      "overflow-hidden rounded-[10px] border bg-timetable transition-colors",
-                      isSelected
-                        ? "border-signal ring-2 ring-signal/20"
-                        : "border-steel hover:border-rail/50",
+                      "overflow-hidden rounded-[10px] border border-steel bg-timetable transition-colors hover:border-rail/50",
                       !isActive && "opacity-75"
                     )}
                   >
@@ -484,45 +468,18 @@ export function SearchTrainsView({
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2.5 border-t border-steel-soft pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+                      <div className="flex items-center border-t border-steel-soft pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
                         {isActive ? (
-                          <>
-                            <Button
-                              type="button"
-                              variant={isSelected ? "rail" : "rail-outline"}
-                              onClick={() =>
-                                setSelectedTrainId(isSelected ? null : train.id)
-                              }
-                              aria-pressed={isSelected}
-                              className={cn(
-                                "h-10 flex-1 gap-1.5 rounded-[4px] px-4 text-[13px] font-semibold lg:flex-none",
-                                isSelected && "bg-signal hover:bg-signal-deep"
-                              )}
-                            >
-                              {isSelected ? (
-                                <>
-                                  <Check
-                                    aria-hidden="true"
-                                    className="size-4"
-                                  />
-                                  Selected
-                                </>
-                              ) : (
-                                "Select train"
-                              )}
-                            </Button>
-
-                            <Link
-                              href={trainDetailHref(train.id, criteria.date)}
-                              className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[4px] bg-rail px-4 text-[13px] font-semibold text-white transition-colors hover:bg-rail-deep focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-timetable focus-visible:outline-none lg:flex-none"
-                            >
-                              View details
-                              <ArrowRight
-                                aria-hidden="true"
-                                className="size-4"
-                              />
-                            </Link>
-                          </>
+                          <Link
+                            href={trainDetailHref(train.id, criteria.date)}
+                            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[4px] bg-signal px-5 text-[13px] font-semibold text-white transition-colors hover:bg-signal-deep focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-timetable focus-visible:outline-none lg:w-auto"
+                          >
+                            Book this train
+                            <ArrowRight
+                              aria-hidden="true"
+                              className="size-4"
+                            />
+                          </Link>
                         ) : (
                           <Button
                             type="button"
@@ -540,60 +497,6 @@ export function SearchTrainsView({
               })}
             </div>
           )}
-        </div>
-      ) : null}
-
-      {selectedTrain ? (
-        <div
-          role="region"
-          aria-label="Selected train summary"
-          className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-signal bg-rail text-white shadow-[0_-12px_32px_rgba(17,28,40,0.25)]"
-        >
-          <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-            <div className="min-w-0">
-              <p className="font-mono text-[10px] tracking-[0.12em] text-white/65 uppercase">
-                Selected train
-              </p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
-                <span className="font-semibold">
-                  {selectedTrain.name} (#{selectedTrain.code})
-                </span>
-                <span className="text-white/80">
-                  {selectedTrain.origin} → {selectedTrain.destination}
-                </span>
-                <span className="font-mono text-[12px] text-white/75 tabular-nums">
-                  {selectedTrain.departureTime} – {selectedTrain.arrivalTime}{" "}
-                  BST
-                </span>
-                {criteria.date ? (
-                  <span className="inline-flex items-center gap-1 font-mono text-[12px] text-white/75">
-                    <Calendar aria-hidden="true" className="size-3.5" />
-                    {criteria.date}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setSelectedTrainId(null)}
-                aria-label="Clear selected train"
-                className="inline-flex h-10 items-center gap-1.5 rounded-[4px] border border-white/20 px-3 text-[13px] font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none"
-              >
-                <X aria-hidden="true" className="size-4" />
-                Clear
-              </button>
-
-              <Link
-                href={trainDetailHref(selectedTrain.id, criteria.date)}
-                className="inline-flex h-10 items-center gap-2 rounded-[4px] bg-signal px-5 text-[14px] font-semibold text-white transition-colors hover:bg-signal-deep focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-              >
-                Continue with this train
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            </div>
-          </div>
         </div>
       ) : null}
     </div>

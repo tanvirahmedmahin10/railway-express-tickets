@@ -3,8 +3,8 @@ import type { Metadata } from "next"
 import { TrainDetailView } from "@/components/train-detail-view"
 
 export const metadata: Metadata = {
-  title: "Train details — RailExpress",
-  description: "Inspect selected intercity train schedule and coach details.",
+  title: "Book train — RailExpress",
+  description: "Review your chosen intercity train and proceed with booking.",
 }
 
 function readParam(value: string | string[] | undefined) {
