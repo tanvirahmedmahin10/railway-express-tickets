@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react"
 
+import { TrainBookingForm } from "@/components/train-booking-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -265,6 +266,8 @@ export function TrainDetailView({
           </dl>
         </CardContent>
       </Card>
+
+      <TrainBookingForm train={train} initialTravelDate={travelDate} />
     </div>
   )
 }
