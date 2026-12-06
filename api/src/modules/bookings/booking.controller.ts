@@ -5,7 +5,9 @@ import { isBookingStatus, type BookingPassenger, type BookingStatus } from "./bo
 import {
   BookingError,
   createBooking,
+  deleteBooking,
   getBookingById,
+  initiateBookingPayment,
   listBookings,
   type BookingActor,
   type CreateBookingInput,
@@ -333,5 +335,64 @@ export async function getBookingHandler(req: Request, res: Response) {
     }
 
     sendInternalError(res, "Could not load the booking.")
+  }
+}
+
+/** `DELETE /api/v1/bookings/:bookingId` — deletes an unpaid/non-paid booking. */
+export async function deleteBookingHandler(req: Request, res: Response) {
+  const bookingId = readBookingId(req)
+
+  if (!bookingId) {
+    sendValidationError(res, "Booking id must be a valid ObjectId.")
+    return
+  }
+
+  try {
+    const deleted = await deleteBooking(bookingId, readActor(res))
+
+    if (!deleted) {
+      res.status(404).json({
+        error: {
+          code: "NOT_FOUND",
+          message: "No booking exists with that id.",
+        },
+      })
+      return
+    }
+
+    res.json({ data: { id: bookingId } })
+  } catch (error) {
+    if (error instanceof BookingError) {
+      sendBookingError(res, error)
+      return
+    }
+
+    sendInternalError(res, "Could not delete the booking.")
+  }
+}
+
+/** `POST /api/v1/bookings/:bookingId/pay` — starts an SSLCommerz Sandbox session. */
+export async function payBookingHandler(req: Request, res: Response) {
+  const bookingId = readBookingId(req)
+
+  if (!bookingId) {
+    sendValidationError(res, "Booking id must be a valid ObjectId.")
+    return
+  }
+
+  try {
+    const paymentSession = await initiateBookingPayment(
+      bookingId,
+      readActor(res)
+    )
+
+    res.json({ data: paymentSession })
+  } catch (error) {
+    if (error instanceof BookingError) {
+      sendBookingError(res, error)
+      return
+    }
+
+    sendInternalError(res, "Could not start payment for this booking.")
   }
 }

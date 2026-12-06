@@ -460,7 +460,7 @@ export function TrainBookingForm({
         status: body.data.status ?? "UNPAID",
       })
       onSubmitBooking?.(payload)
-      router.replace(`/payment/${body.data.id}`)
+      router.replace(`/bookings?created=${encodeURIComponent(body.data.id)}`)
     } catch {
       setSubmitError(
         "Could not reach the server. Check your connection and try again."

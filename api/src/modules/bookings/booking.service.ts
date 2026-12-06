@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import { ObjectId, type Filter } from "mongodb"
 
 import { trainCollection } from "../train/train.model.ts"
@@ -37,6 +38,7 @@ export interface BookingDTO {
   id: string
   status: BookingStatus
   channel: "ONLINE"
+  tranId: string | null
   customer: {
     name: string
     email: string
@@ -52,6 +54,13 @@ export interface BookingDTO {
   }
   createdAt: string
   updatedAt: string
+}
+
+export interface InitiateBookingPaymentResult {
+  bookingId: string
+  tranId: string
+  amountBdt: number
+  gatewayUrl: string
 }
 
 export interface ListBookingsResult {
@@ -108,6 +117,7 @@ function toBookingDTO(booking: BookingDocument): BookingDTO {
     id: booking._id.toHexString(),
     status: booking.status,
     channel: booking.channel,
+    tranId: booking.tranId ?? null,
     customer: {
       name: booking.customer.name,
       email: booking.customer.email,
@@ -271,4 +281,165 @@ export async function getBookingById(
   })
 
   return booking ? toBookingDTO(booking) : null
+}
+
+export async function deleteBooking(
+  bookingId: string,
+  actor: BookingActor
+): Promise<boolean> {
+  await ensureBookingIndexes()
+
+  const passengerUserId = assertActorId(actor)
+  const _id = new ObjectId(bookingId)
+
+  const existing = await bookingCollection.findOne({ _id, passengerUserId })
+
+  if (!existing) {
+    return false
+  }
+
+  if (existing.status === "PAID") {
+    throw new BookingError(
+      422,
+      "DOMAIN_RULE_VIOLATION",
+      "Paid bookings are final and cannot be deleted."
+    )
+  }
+
+  const result = await bookingCollection.deleteOne({ _id, passengerUserId })
+  return result.deletedCount > 0
+}
+
+const DEFAULT_FALLBACK_UNIT_FARE_BDT = 500
+
+export async function initiateBookingPayment(
+  bookingId: string,
+  actor: BookingActor
+): Promise<InitiateBookingPaymentResult> {
+  await ensureBookingIndexes()
+
+  const passengerUserId = assertActorId(actor)
+  const _id = new ObjectId(bookingId)
+  const booking = await bookingCollection.findOne({ _id, passengerUserId })
+
+  if (!booking) {
+    throw new BookingError(404, "NOT_FOUND", "No booking exists with that id.")
+  }
+
+  if (booking.status !== "UNPAID") {
+    throw new BookingError(
+      422,
+      "DOMAIN_RULE_VIOLATION",
+      `Only unpaid bookings can be paid (current status: ${booking.status}).`
+    )
+  }
+
+  const storeId = process.env.SSLCOMMERZ_STORE_ID?.trim()
+  const storePasswd = process.env.SSLCOMMERZ_STORE_PASSWD?.trim()
+
+  if (!storeId || !storePasswd) {
+    throw new BookingError(
+      502,
+      "PAYMENT_GATEWAY_ERROR",
+      "SSLCommerz Sandbox credentials are not configured on the server."
+    )
+  }
+
+  const isLive = process.env.SSLCOMMERZ_IS_LIVE === "true"
+  const initEndpoint = isLive
+    ? "https://securepay.sslcommerz.com/gwprocess/v4/api.php"
+    : "https://sandbox.sslcommerz.com/gwprocess/v4/api.php"
+
+  const serverUrl = (
+    process.env.SERVER_URL ??
+    process.env.BETTER_AUTH_URL ??
+    "http://localhost:4000"
+  ).replace(/\/+$/, "")
+
+  const amountBdt =
+    booking.pricing.totalFareBdt ??
+    booking.seatCount * DEFAULT_FALLBACK_UNIT_FARE_BDT
+  const tranId = `BRX-${Date.now()}-${randomBytes(4).toString("hex").toUpperCase()}`
+
+  const form = new URLSearchParams({
+    store_id: storeId,
+    store_passwd: storePasswd,
+    total_amount: String(amountBdt),
+    currency: "BDT",
+    tran_id: tranId,
+    success_url: `${serverUrl}/api/v1/payments/sslcommerz/success`,
+    fail_url: `${serverUrl}/api/v1/payments/sslcommerz/fail`,
+    cancel_url: `${serverUrl}/api/v1/payments/sslcommerz/cancel`,
+    ipn_url: `${serverUrl}/api/v1/payments/sslcommerz/ipn`,
+    shipping_method: "NO",
+    product_name: `${booking.train.trainName} (${booking.train.trainCode})`,
+    product_category: "Railway Ticket",
+    product_profile: "non-physical-goods",
+    cus_name: booking.customer.name || "Passenger",
+    cus_email: booking.customer.email || "passenger@railexpress.demo",
+    cus_add1: booking.train.origin || "Dhaka",
+    cus_city: booking.train.origin || "Dhaka",
+    cus_country: "Bangladesh",
+    cus_phone: "01700000000",
+  })
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 7000)
+
+  let gatewayUrl = ""
+  try {
+    const response = await fetch(initEndpoint, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+      signal: controller.signal,
+    })
+
+    const payload = (await response.json().catch(() => null)) as {
+      status?: string
+      GatewayPageURL?: string
+      failedreason?: string
+    } | null
+
+    if (!response.ok || !payload?.GatewayPageURL) {
+      throw new BookingError(
+        502,
+        "PAYMENT_GATEWAY_ERROR",
+        payload?.failedreason ||
+          "SSLCommerz Sandbox could not initialize the payment session."
+      )
+    }
+
+    gatewayUrl = payload.GatewayPageURL
+  } catch (error) {
+    if (error instanceof BookingError) {
+      throw error
+    }
+
+    throw new BookingError(
+      502,
+      "PAYMENT_GATEWAY_ERROR",
+      "Could not reach SSLCommerz Sandbox. Please try again."
+    )
+  } finally {
+    clearTimeout(timeout)
+  }
+
+  await bookingCollection.updateOne(
+    { _id, passengerUserId },
+    {
+      $set: {
+        tranId,
+        "pricing.totalFareBdt": amountBdt,
+        updatedAt: new Date(),
+      },
+    }
+  )
+
+  return {
+    bookingId: booking._id.toHexString(),
+    tranId,
+    amountBdt,
+    gatewayUrl,
+  }
 }

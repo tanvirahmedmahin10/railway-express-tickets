@@ -9,6 +9,7 @@ import {
   Clock,
   CreditCard,
   Info,
+  Loader2,
   Lock,
   RotateCcw,
   ShieldAlert,
@@ -18,15 +19,6 @@ import {
   Users,
 } from "lucide-react"
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -82,6 +74,12 @@ type BookingResponse = {
     code?: string
     message?: string
   }
+}
+
+type PaymentInitResponse = {
+  success?: boolean
+  url?: string
+  failedreason?: string
 }
 
 const STATUS_STYLES: Record<string, { label: string; className: string }> = {
@@ -163,7 +161,8 @@ export function PaymentReview({ bookingId }: { bookingId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [payDialogOpen, setPayDialogOpen] = useState(false)
+  const [isStartingPayment, setIsStartingPayment] = useState(false)
+  const [paymentError, setPaymentError] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -215,6 +214,44 @@ export function PaymentReview({ bookingId }: { bookingId: string }) {
 
     return () => controller.abort()
   }, [bookingId, reloadKey])
+
+  async function handlePayNow() {
+    if (isStartingPayment) {
+      return
+    }
+
+    setPaymentError(null)
+    setIsStartingPayment(true)
+
+    try {
+      // Demo SSLCommerz handoff: the scaffold init endpoint uses its own
+      // hardcoded payload, so the booking is not attached to the session yet.
+      const response = await fetch("/api/v1/payments/init", {
+        credentials: "same-origin",
+        cache: "no-store",
+      })
+
+      const body = (await response
+        .json()
+        .catch(() => null)) as PaymentInitResponse | null
+
+      if (!response.ok || !body?.url) {
+        setPaymentError(
+          body?.failedreason ??
+            "The payment gateway did not return a checkout link. Please try again."
+        )
+        return
+      }
+
+      window.location.assign(body.url)
+    } catch {
+      setPaymentError(
+        "Could not reach the payment gateway. No money was charged."
+      )
+    } finally {
+      setIsStartingPayment(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -644,13 +681,24 @@ export function PaymentReview({ bookingId }: { bookingId: string }) {
               {isUnpaid ? (
                 <Button
                   type="button"
-                  onClick={() => setPayDialogOpen(true)}
-                  className="h-12 w-full gap-2 rounded-[4px] bg-signal px-4 text-[14px] font-semibold text-white hover:bg-signal-deep"
+                  onClick={handlePayNow}
+                  disabled={isStartingPayment}
+                  aria-busy={isStartingPayment || undefined}
+                  className="h-12 w-full gap-2 rounded-[4px] bg-signal px-4 text-[14px] font-semibold text-white hover:bg-signal-deep disabled:opacity-60"
                 >
-                  <CreditCard aria-hidden="true" className="size-4" />
-                  {totalFare !== null
-                    ? `Pay ${formatBdt(totalFare)}`
-                    : "Continue to payment"}
+                  {isStartingPayment ? (
+                    <Loader2
+                      aria-hidden="true"
+                      className="size-4 animate-spin"
+                    />
+                  ) : (
+                    <CreditCard aria-hidden="true" className="size-4" />
+                  )}
+                  {isStartingPayment
+                    ? "Connecting to SSLCommerz…"
+                    : totalFare !== null
+                      ? `Pay ${formatBdt(totalFare)} now`
+                      : "Pay now"}
                 </Button>
               ) : (
                 <Alert className="border-steel bg-concourse text-graphite">
@@ -664,6 +712,15 @@ export function PaymentReview({ bookingId }: { bookingId: string }) {
                   </AlertDescription>
                 </Alert>
               )}
+
+              {paymentError ? (
+                <Alert variant="destructive">
+                  <CircleAlert aria-hidden="true" />
+                  <AlertDescription className="text-[11px] leading-relaxed">
+                    {paymentError}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
 
               <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-graphite/50">
                 <Lock
@@ -684,28 +741,6 @@ export function PaymentReview({ bookingId }: { bookingId: string }) {
           </CardContent>
         </Card>
       </div>
-
-      <AlertDialog open={payDialogOpen} onOpenChange={setPayDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Card payment isn&apos;t connected yet
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              SSLCommerz Sandbox is not wired to saved bookings in this build,
-              so no money was charged. Your booking stays saved with the
-              reference{" "}
-              <span className="font-mono font-semibold break-all text-graphite">
-                {booking.id}
-              </span>{" "}
-              and a payment-pending status.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Back to review</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }

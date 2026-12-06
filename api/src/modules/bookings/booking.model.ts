@@ -59,6 +59,7 @@ export interface BookingDocument {
   passengerUserId: ObjectId
   channel: "ONLINE"
   status: BookingStatus
+  tranId?: string | null
   customer: BookingCustomer
   train: BookingTrainSnapshot
   /** Boarding date in Asia/Dhaka (`YYYY-MM-DD`). */

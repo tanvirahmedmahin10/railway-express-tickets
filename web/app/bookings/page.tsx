@@ -1,40 +1,38 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
-import { AccessDenied } from "@/components/access-denied"
-import { ComingNext } from "@/components/coming-next"
-import { normalizeRole } from "@/lib/roles"
+import { BookingsView } from "@/components/bookings/bookings-view"
 import { getSessionUser } from "@/lib/server-session"
 
 export const metadata: Metadata = {
   title: "My bookings — RailExpress",
   description:
-    "Your RailExpress tickets, PNRs, and journey history in one place.",
+    "Your RailExpress bookings, passengers, seats, and payment actions in one place.",
 }
 
-export default async function BookingsPage() {
+function readParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value
+}
+
+export default async function BookingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ created?: string | string[] }>
+}) {
   const user = await getSessionUser()
 
   if (!user) {
     redirect("/login?next=/bookings")
   }
 
-  const role = normalizeRole(user.role)
-
-  if (role !== "passenger") {
-    return (
-      <AccessDenied
-        title="Booking history is passenger-only"
-        message={`You are signed in as ${user.email} with the ${role} role. Staff accounts book through counter and admin tools instead.`}
-      />
-    )
-  }
+  const params = await searchParams
+  const createdId = readParam(params.created) ?? ""
 
   return (
-    <ComingNext
-      eyebrow="Passenger / My bookings"
-      title="Your bookings are next."
-      description="Confirmed tickets, PNR lookup, and journey history will be listed on this page. Until then, seats, fares, and payments are still being wired up on the API."
-    />
+    <main className="min-h-[calc(100svh-72px)] bg-concourse">
+      <div className="mx-auto w-full max-w-[1200px] px-5 py-8 sm:px-8 sm:py-10">
+        <BookingsView createdId={createdId} />
+      </div>
+    </main>
   )
 }
