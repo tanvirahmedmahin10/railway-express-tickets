@@ -275,9 +275,10 @@ Per approved decisions **`6A` (`CON-10`, `FR-BKG-03`)** and **`AMB-07-A` (`FR-OP
 
 ### 4.5 Payment Review, SSLCommerz Sandbox Checkout & Booking Result (`/checkout` & `/booking-result`)
 
-#### A. Pre-Payment Checkout Review (`/checkout`)
+#### A. Pre-Payment Checkout Review (`/payment/[bookingId]`, target design `/checkout`)
 - **Access:** `Passenger` role only.
 - **API:** `POST /api/bookings/checkout` with client-generated UUID `Idempotency-Key` header (persisted per checkout attempt so double-clicks reuse the same `PENDING` booking per `docs/06-api-design.md` §2.2).
+- **Current implementation note:** the booking scaffold redirects to `/payment/[bookingId]` after `POST /api/v1/bookings` and reloads the saved review with `GET /api/v1/bookings/:bookingId`. The page renders the journey, passengers, ticket holder, and server pricing, and keeps the pay CTA behind an explicit "gateway not connected" state — no SSLCommerz handoff, seat hold, or confirmation is faked.
 - **Mandatory Disclosures Before Redirect:**
   1. **Final-Sale Warning Box (`FR-BKG-05`, `CON-04`):** *"All confirmed bookings are final. No cancellations and no refunds are supported."* (Requires user acknowledgement checkbox or prominent alert directly above the Pay CTA).
   2. **Availability & Concurrency Disclosure (`ARCH-A6`):** *"Seats are confirmed atomically when payment completes (no temporary pre-payment seat hold). In the rare event another buyer confirms an overlapping seat first, your booking will be marked Failed and flagged for manual refund reconciliation."*

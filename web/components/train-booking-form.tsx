@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { type FormEvent, useMemo, useState } from "react"
 import {
   Check,
@@ -184,6 +185,7 @@ export function TrainBookingForm({
   const [authRequired, setAuthRequired] = useState(false)
   const [loginHref, setLoginHref] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const router = useRouter()
 
   function clearSubmissionFeedback() {
     setSavedBooking(null)
@@ -458,6 +460,7 @@ export function TrainBookingForm({
         status: body.data.status ?? "UNPAID",
       })
       onSubmitBooking?.(payload)
+      router.replace(`/payment/${body.data.id}`)
     } catch {
       setSubmitError(
         "Could not reach the server. Check your connection and try again."
@@ -521,7 +524,7 @@ export function TrainBookingForm({
             <Alert className="mb-6 border-signal/30 bg-signal-soft text-graphite">
               <CheckCircle2 className="text-signal" aria-hidden="true" />
               <AlertTitle className="text-[13px] font-semibold text-graphite">
-                Booking saved — payment pending
+                Booking saved — opening payment
               </AlertTitle>
               <AlertDescription className="text-[12px] leading-relaxed text-graphite/75">
                 Booking ID{" "}
@@ -532,7 +535,7 @@ export function TrainBookingForm({
                 <span className="font-mono font-semibold text-signal-deep">
                   {savedBooking.status}
                 </span>
-                . Keep this ID; payment is not connected yet.
+                . Taking you to the payment page…
               </AlertDescription>
             </Alert>
           ) : null}
@@ -979,8 +982,8 @@ export function TrainBookingForm({
                 {isSubmitting
                   ? "Saving booking…"
                   : savedBooking
-                    ? "Booking saved"
-                    : "Save booking"}
+                    ? "Opening payment…"
+                    : "Save & continue"}
               </Button>
 
               <Button
