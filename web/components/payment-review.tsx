@@ -216,7 +216,7 @@ export function PaymentReview({ bookingId }: { bookingId: string }) {
   }, [bookingId, reloadKey])
 
   async function handlePayNow() {
-    if (isStartingPayment) {
+    if (isStartingPayment || !booking) {
       return
     }
 
@@ -227,8 +227,21 @@ export function PaymentReview({ bookingId }: { bookingId: string }) {
       // Demo SSLCommerz handoff: the scaffold init endpoint uses its own
       // hardcoded payload, so the booking is not attached to the session yet.
       const response = await fetch("/api/v1/payments/init", {
+        method: "POST",
         credentials: "same-origin",
         cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          bookingId: booking.id,
+          trainId: booking.train.trainId,
+          travelDate: booking.travelDate,
+          seatNumbers: booking.seatNumbers,
+          seatCount: booking.seatCount,
+          passengers: booking.passengers,
+          totalFareBdt: booking.pricing.totalFareBdt,
+        }),
       })
 
       const body = (await response

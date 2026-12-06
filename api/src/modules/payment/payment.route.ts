@@ -6,7 +6,10 @@ export const paymentRouter=Router()
 paymentRouter.get('/',paymentController.getAllPayments)
 
 
-paymentRouter.get('/init',(req,res)=>{
+paymentRouter.post('/init',(req,res)=>{
+      // Booking/payment data sent by the client. Not used to build the
+      // SSLCommerz payload yet — logged for the upcoming server-side work.
+      console.log('Payment init payload:', req.body)
       const data = {
         total_amount: 100,
         currency: 'BDT',
