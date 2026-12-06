@@ -3,6 +3,7 @@ import { publicTrainRouter, trainRouter } from "../modules/train/train.route.ts"
 import { availabilityRouter } from "../modules/availability/availability.route.ts"
 import { paymentRouter } from "../modules/payment/payment.route.ts"
 import { adminUserRouter } from "../modules/admin/admin-user.route.ts"
+import { bookingRouter } from "../modules/bookings/booking.route.ts"
 
 const router = Router()
 
@@ -13,5 +14,6 @@ router.use("/admin/trains", trainRouter)
 router.use("/availability", availabilityRouter)
 router.use("/payments", paymentRouter)
 router.use("/admin/users", adminUserRouter)
+router.use("/bookings", bookingRouter)
 
 export default router
