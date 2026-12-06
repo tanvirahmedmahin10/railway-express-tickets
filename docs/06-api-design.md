@@ -203,6 +203,8 @@ All paginated list endpoints (`GET /api/admin/*`, `GET /api/passenger/bookings`,
 ### Module 8: Bookings (Online Passenger Checkout & Operator Counter Operations)
 
 > **Final-Sale Policy (`CON-04`):** No cancellation or refund endpoints exist anywhere in the API.
+>
+> **Implemented booking scaffold:** `POST /api/v1/bookings` saves the signed-in passenger's booking details with `status: "UNPAID"` and returns the saved booking id. It snapshots the referenced train and is called by the train detail booking form. It does not allocate seats, hold inventory, compute fares, or start a payment session yet. `GET /api/v1/bookings` lists the caller's saved bookings and `GET /api/v1/bookings/:bookingId` reads one. Client-supplied `status` is ignored; the server always creates `UNPAID` records.
 
 | Method & Path | Auth / Role | Request | Response | Validation | Status & Errors |
 | :--- | :--- | :--- | :--- | :--- | :--- |

@@ -1955,6 +1955,108 @@ paths:
         '422':
           $ref: '#/components/responses/DomainError'
 
+  # =========================================================================
+  # IMPLEMENTED SCAFFOLD: SAVE AN UNPAID BOOKING
+  # =========================================================================
+  /v1/bookings:
+    post:
+      tags: [Bookings]
+      summary: Save an unpaid booking
+      description: |
+        Implemented scaffold endpoint. The signed-in user's booking details are
+        saved immediately with `status: "UNPAID"`. The backend snapshots the
+        referenced train and ignores any client-supplied `status`. No seats are
+        allocated and no payment session is initiated yet.
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveBookingRequest'
+      responses:
+        '201':
+          description: Booking saved unpaid.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SavedBooking'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/DomainError'
+    get:
+      tags: [Bookings]
+      summary: List the signed-in passenger's saved bookings
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/SavedBookingStatus'
+      responses:
+        '200':
+          description: Paginated bookings belonging to the signed-in passenger.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SavedBooking'
+                  pagination:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /v1/bookings/{bookingId}:
+    get:
+      tags: [Bookings]
+      summary: Get one saved booking
+      description: Returns `404` when the booking does not exist or belongs to another passenger.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Booking details.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SavedBooking'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /health:
     get:
       tags: [Administration]
@@ -2088,6 +2190,124 @@ components:
     BookingStatus:
       type: string
       enum: [PENDING, CONFIRMED, FAILED]
+
+    SavedBookingStatus:
+      type: string
+      enum: [UNPAID, PAID, CANCELLED, FAILED]
+
+    SaveBookingRequest:
+      type: object
+      required: [trainId, travelDate, seatNumbers, passengers]
+      properties:
+        trainId:
+          $ref: '#/components/schemas/ObjectId'
+        travelDate:
+          $ref: '#/components/schemas/LocalDate'
+        seatNumbers:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 100
+        passengers:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [name, seatNumber]
+            properties:
+              name:
+                type: string
+                minLength: 2
+                maxLength: 100
+              seatNumber:
+                type: integer
+                minimum: 1
+                maximum: 100
+        totalFareBdt:
+          type: integer
+          minimum: 1
+          description: Optional integer BDT total; stored as `null` when omitted.
+
+    SavedBooking:
+      type: object
+      required: [id, status, channel, customer, train, travelDate, seatNumbers, seatCount, passengers, pricing, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        status:
+          $ref: '#/components/schemas/SavedBookingStatus'
+        channel:
+          type: string
+          const: ONLINE
+        customer:
+          type: object
+          required: [name, email]
+          properties:
+            name:
+              type: string
+            email:
+              type: string
+              format: email
+        train:
+          type: object
+          required: [trainId, trainCode, trainName, origin, destination, departureTime, arrivalTime]
+          properties:
+            trainId:
+              $ref: '#/components/schemas/ObjectId'
+            trainCode:
+              type: string
+            trainName:
+              type: string
+            origin:
+              type: string
+            destination:
+              type: string
+            departureTime:
+              type: string
+              pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+            arrivalTime:
+              type: string
+              pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+        travelDate:
+          $ref: '#/components/schemas/LocalDate'
+        seatNumbers:
+          type: array
+          items:
+            type: integer
+        seatCount:
+          type: integer
+          minimum: 1
+        passengers:
+          type: array
+          items:
+            type: object
+            required: [name, seatNumber]
+            properties:
+              name:
+                type: string
+              seatNumber:
+                type: integer
+        pricing:
+          type: object
+          required: [currency, totalFareBdt]
+          properties:
+            currency:
+              type: string
+              const: BDT
+            totalFareBdt:
+              type: ['integer', 'null']
+              minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     ErrorEnvelope:
       type: object

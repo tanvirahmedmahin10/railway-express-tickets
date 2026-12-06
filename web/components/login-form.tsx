@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { authClient } from "@/lib/auth-client"
+import { withNextParam } from "@/lib/auth-redirect"
 import { cn } from "@/lib/utils"
 
 const ease = [0.16, 1, 0.3, 1] as const
@@ -221,7 +222,7 @@ export function LoginForm({ next }: { next: string }) {
             <p className="mt-6 border-t border-steel-soft pt-5 text-[13px] text-graphite/60">
               New to RailExpress?{" "}
               <Link
-                href="/register"
+                href={withNextParam("/register", next)}
                 className={cn(
                   "rounded-[2px] font-semibold text-rail underline-offset-4 transition-colors hover:text-signal hover:underline",
                   focusRing

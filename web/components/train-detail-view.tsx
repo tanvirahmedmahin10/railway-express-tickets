@@ -37,13 +37,45 @@ type PublicTrainDetailResponse = {
   }
 }
 
+function buildBackToSearchHref({
+  searchFrom,
+  searchTo,
+  travelDate,
+  searchQuery,
+}: {
+  searchFrom: string
+  searchTo: string
+  travelDate: string
+  searchQuery: string
+}) {
+  const params = new URLSearchParams()
+  if (searchFrom) params.set("from", searchFrom)
+  if (searchTo) params.set("to", searchTo)
+  if (travelDate) params.set("date", travelDate)
+  if (searchQuery) params.set("q", searchQuery)
+  params.set("searched", "1")
+  return `/search?${params.toString()}`
+}
+
 export function TrainDetailView({
   trainId,
+  searchFrom = "",
+  searchTo = "",
   travelDate = "",
+  searchQuery = "",
 }: {
   trainId: string
+  searchFrom?: string
+  searchTo?: string
   travelDate?: string
+  searchQuery?: string
 }) {
+  const backToSearchHref = buildBackToSearchHref({
+    searchFrom,
+    searchTo,
+    travelDate,
+    searchQuery,
+  })
   const [train, setTrain] = useState<PublicTrainRecord | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -108,7 +140,7 @@ export function TrainDetailView({
     return (
       <div className="space-y-4">
         <Link
-          href="/search?searched=1"
+          href={backToSearchHref}
           className="inline-flex items-center gap-2 text-[13px] font-medium text-rail hover:underline"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
@@ -138,7 +170,7 @@ export function TrainDetailView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href="/search?searched=1"
+          href={backToSearchHref}
           className="inline-flex items-center gap-2 rounded-[4px] text-[13px] font-medium text-rail transition-colors hover:text-rail-deep focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />

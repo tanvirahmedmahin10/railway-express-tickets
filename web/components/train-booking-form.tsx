@@ -1,15 +1,18 @@
 "use client"
 
+import Link from "next/link"
 import { type FormEvent, useMemo, useState } from "react"
 import {
   Check,
   CheckCircle2,
   CircleAlert,
+  Loader2,
   Minus,
   Plus,
   RotateCcw,
   Sparkles,
   Ticket,
+  UserRound,
   X,
 } from "lucide-react"
 
@@ -27,8 +30,15 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { authClient } from "@/lib/auth-client"
+import { withNextParam } from "@/lib/auth-redirect"
 import type { PublicTrainRecord } from "@/lib/trains"
 import { cn } from "@/lib/utils"
+
+export type BookingPassengerEntry = {
+  index: number
+  name: string
+  seatNumber: number
+}
 
 export type BookingFormPayload = {
   trainId: string
@@ -42,33 +52,41 @@ export type BookingFormPayload = {
   ticketCount: number
   seatNumbers: number[]
   seatCount: number
-  passenger: {
-    name: string
-    email: string
-  }
+  passengers: BookingPassengerEntry[]
   acceptedFinalSale: boolean
+}
+
+type SavedBookingSummary = {
+  id: string
+  status: string
+}
+
+type CreateBookingResponse = {
+  data?: {
+    id?: string
+    status?: string
+  }
+  error?: {
+    code?: string
+    message?: string
+  }
 }
 
 type BookingDraft = {
   travelDate: string
-  passengerName: string
-  passengerEmail: string
   ticketCount: number
+  passengerNames: string[]
   seatNumbers: number[]
   acceptedFinalSale: boolean
 }
 
-type FieldKey =
-  | "travelDate"
-  | "passengerName"
-  | "passengerEmail"
-  | "ticketCount"
-  | "seatNumbers"
-  | "acceptedFinalSale"
-
-type FieldErrors = Partial<Record<FieldKey, string>>
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+type FieldErrors = {
+  travelDate?: string
+  ticketCount?: string
+  seatNumbers?: string
+  acceptedFinalSale?: string
+  passengerNames?: Record<number, string>
+}
 
 const labelClass =
   "font-mono text-[10px] font-medium tracking-[0.12em] text-graphite/65 uppercase"
@@ -80,10 +98,20 @@ const inputClass =
 
 const cardClass = "gap-0 rounded-[10px] bg-timetable py-0 ring-steel"
 
-function validateDraft(draft: BookingDraft, maxSeats: number): FieldErrors {
+function resizePassengerNames(current: string[], targetCount: number) {
+  const next = current.slice(0, targetCount)
+  while (next.length < targetCount) {
+    next.push("")
+  }
+  return next
+}
+
+function validateDraft(
+  draft: BookingDraft,
+  resolvedNames: string[],
+  maxSeats: number
+): FieldErrors {
   const errors: FieldErrors = {}
-  const name = draft.passengerName.trim()
-  const email = draft.passengerEmail.trim()
 
   if (!draft.travelDate) {
     errors.travelDate = "Select a travel date (Asia/Dhaka)."
@@ -107,12 +135,16 @@ function validateDraft(draft: BookingDraft, maxSeats: number): FieldErrors {
         : `You selected ${draft.seatNumbers.length} seats for ${draft.ticketCount} tickets.`
   }
 
-  if (name.length < 2 || name.length > 100) {
-    errors.passengerName = "Enter a full name between 2 and 100 characters."
+  const nameErrors: Record<number, string> = {}
+  for (let i = 0; i < draft.ticketCount; i += 1) {
+    const trimmed = (resolvedNames[i] ?? "").trim()
+    if (trimmed.length < 2 || trimmed.length > 100) {
+      nameErrors[i] =
+        `Enter full name for Passenger ${i + 1} (2–100 characters).`
+    }
   }
-
-  if (!EMAIL_PATTERN.test(email)) {
-    errors.passengerEmail = "Enter a valid email address for the e-ticket."
+  if (Object.keys(nameErrors).length > 0) {
+    errors.passengerNames = nameErrors
   }
 
   if (!draft.acceptedFinalSale) {
@@ -134,29 +166,43 @@ export function TrainBookingForm({
 }) {
   const { data: session } = authClient.useSession()
   const sessionUser = session?.user
-
   const maxSeats = Math.max(1, Math.min(100, train.seatCapacity))
 
   const [draft, setDraft] = useState<BookingDraft>(() => ({
     travelDate: initialTravelDate,
-    passengerName: "",
-    passengerEmail: "",
     ticketCount: 1,
+    passengerNames: [""],
     seatNumbers: [],
     acceptedFinalSale: false,
   }))
-  const [nameTouched, setNameTouched] = useState(false)
-  const [emailTouched, setEmailTouched] = useState(false)
+  const [firstPassengerTouched, setFirstPassengerTouched] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [submittedPayload, setSubmittedPayload] =
-    useState<BookingFormPayload | null>(null)
+  const [savedBooking, setSavedBooking] = useState<SavedBookingSummary | null>(
+    null
+  )
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [authRequired, setAuthRequired] = useState(false)
+  const [loginHref, setLoginHref] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const effectiveName = nameTouched
-    ? draft.passengerName
-    : draft.passengerName || sessionUser?.name || ""
-  const effectiveEmail = emailTouched
-    ? draft.passengerEmail
-    : draft.passengerEmail || sessionUser?.email || ""
+  function clearSubmissionFeedback() {
+    setSavedBooking(null)
+    setSubmitError(null)
+    setAuthRequired(false)
+    setLoginHref(null)
+  }
+
+  const effectivePassengerNames = resizePassengerNames(
+    draft.passengerNames,
+    draft.ticketCount
+  )
+  if (
+    !firstPassengerTouched &&
+    !effectivePassengerNames[0] &&
+    sessionUser?.name
+  ) {
+    effectivePassengerNames[0] = sessionUser.name
+  }
 
   const isTrainActive = train.status === "ACTIVE"
 
@@ -181,16 +227,17 @@ export function TrainBookingForm({
     }
 
     const clamped = Math.max(1, Math.min(maxSeats, Math.trunc(nextCount)))
-    setSubmittedPayload(null)
+    clearSubmissionFeedback()
     setErrors((current) => ({
       ...current,
       ticketCount: undefined,
       seatNumbers: undefined,
+      passengerNames: undefined,
     }))
     setDraft((current) => ({
       ...current,
       ticketCount: clamped,
-      // If user lowers ticket count below already-selected seats, trim the extra trailing seats.
+      passengerNames: resizePassengerNames(current.passengerNames, clamped),
       seatNumbers:
         current.seatNumbers.length > clamped
           ? current.seatNumbers.slice(0, clamped)
@@ -198,12 +245,45 @@ export function TrainBookingForm({
     }))
   }
 
+  function updatePassengerName(index: number, value: string) {
+    if (!isTrainActive) {
+      return
+    }
+
+    if (index === 0) {
+      setFirstPassengerTouched(true)
+    }
+
+    clearSubmissionFeedback()
+    setErrors((current) => {
+      if (!current.passengerNames?.[index]) {
+        return current
+      }
+
+      const nextNameErrors = { ...current.passengerNames }
+      delete nextNameErrors[index]
+      return {
+        ...current,
+        passengerNames:
+          Object.keys(nextNameErrors).length > 0 ? nextNameErrors : undefined,
+      }
+    })
+    setDraft((current) => {
+      const nextNames = resizePassengerNames(
+        current.passengerNames,
+        current.ticketCount
+      )
+      nextNames[index] = value
+      return { ...current, passengerNames: nextNames }
+    })
+  }
+
   function autoSelectSeats() {
     if (!isTrainActive) {
       return
     }
 
-    setSubmittedPayload(null)
+    clearSubmissionFeedback()
     setErrors((current) => ({ ...current, seatNumbers: undefined }))
     setDraft((current) => {
       const next = [...current.seatNumbers]
@@ -228,7 +308,7 @@ export function TrainBookingForm({
       return
     }
 
-    setSubmittedPayload(null)
+    clearSubmissionFeedback()
     setErrors((current) => ({ ...current, seatNumbers: undefined }))
     setDraft((current) => ({ ...current, seatNumbers: [] }))
   }
@@ -238,7 +318,7 @@ export function TrainBookingForm({
       return
     }
 
-    setSubmittedPayload(null)
+    clearSubmissionFeedback()
     setErrors((current) => ({
       ...current,
       ticketCount: undefined,
@@ -250,7 +330,7 @@ export function TrainBookingForm({
         ? current.seatNumbers.filter((n) => n !== seatNumber)
         : [...current.seatNumbers, seatNumber].sort((a, b) => a - b)
 
-      // Never cap seat selection: clicking additional seats expands ticketCount automatically.
+      // Never cap seat selection: clicking extra seats expands ticketCount & passenger inputs.
       const nextTicketCount =
         nextSeats.length > current.ticketCount
           ? nextSeats.length
@@ -259,33 +339,48 @@ export function TrainBookingForm({
       return {
         ...current,
         ticketCount: nextTicketCount,
+        passengerNames: resizePassengerNames(
+          current.passengerNames,
+          nextTicketCount
+        ),
         seatNumbers: nextSeats,
       }
     })
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (!isTrainActive) {
+    if (!isTrainActive || isSubmitting) {
       return
     }
 
     const resolvedDraft: BookingDraft = {
       ...draft,
-      passengerName: effectiveName,
-      passengerEmail: effectiveEmail,
+      passengerNames: effectivePassengerNames,
     }
 
-    const nextErrors = validateDraft(resolvedDraft, maxSeats)
+    const nextErrors = validateDraft(
+      resolvedDraft,
+      effectivePassengerNames,
+      maxSeats
+    )
     setErrors(nextErrors)
 
     if (Object.keys(nextErrors).length > 0) {
-      setSubmittedPayload(null)
+      clearSubmissionFeedback()
       return
     }
 
     const sortedSeats = [...resolvedDraft.seatNumbers].sort((a, b) => a - b)
+    const passengers: BookingPassengerEntry[] = sortedSeats.map(
+      (seatNumber, idx) => ({
+        index: idx + 1,
+        name: (effectivePassengerNames[idx] ?? "").trim(),
+        seatNumber,
+      })
+    )
+
     const payload: BookingFormPayload = {
       trainId: train.id,
       trainCode: train.code,
@@ -298,32 +393,91 @@ export function TrainBookingForm({
       ticketCount: sortedSeats.length,
       seatNumbers: sortedSeats,
       seatCount: sortedSeats.length,
-      passenger: {
-        name: resolvedDraft.passengerName.trim(),
-        email: resolvedDraft.passengerEmail.trim(),
-      },
+      passengers,
       acceptedFinalSale: resolvedDraft.acceptedFinalSale,
     }
 
-    // Event handler only — no API call to save the booking yet.
-    console.log("Booking form submitted (local preview only):", payload)
-    setSubmittedPayload(payload)
-    onSubmitBooking?.(payload)
+    clearSubmissionFeedback()
+
+    if (!sessionUser) {
+      setAuthRequired(true)
+      setSubmitError("You need to sign in to save this booking.")
+      setLoginHref(
+        withNextParam(
+          "/login",
+          `${window.location.pathname}${window.location.search}`
+        )
+      )
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch("/api/v1/bookings", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          trainId: payload.trainId,
+          travelDate: payload.travelDate,
+          seatNumbers: payload.seatNumbers,
+          passengers: payload.passengers.map(({ name, seatNumber }) => ({
+            name,
+            seatNumber,
+          })),
+        }),
+      })
+
+      const body = (await response
+        .json()
+        .catch(() => null)) as CreateBookingResponse | null
+
+      if (!response.ok || !body?.data?.id) {
+        if (response.status === 401 || body?.error?.code === "UNAUTHORIZED") {
+          setAuthRequired(true)
+          setLoginHref(
+            withNextParam(
+              "/login",
+              `${window.location.pathname}${window.location.search}`
+            )
+          )
+        }
+
+        setSubmitError(
+          body?.error?.message ??
+            "Could not save the booking. Please try again."
+        )
+        return
+      }
+
+      setSavedBooking({
+        id: body.data.id,
+        status: body.data.status ?? "UNPAID",
+      })
+      onSubmitBooking?.(payload)
+    } catch {
+      setSubmitError(
+        "Could not reach the server. Check your connection and try again."
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   function handleReset() {
     setDraft({
       travelDate: initialTravelDate,
-      passengerName: "",
-      passengerEmail: "",
       ticketCount: 1,
+      passengerNames: [""],
       seatNumbers: [],
       acceptedFinalSale: false,
     })
-    setNameTouched(false)
-    setEmailTouched(false)
+    setFirstPassengerTouched(false)
     setErrors({})
-    setSubmittedPayload(null)
+    clearSubmissionFeedback()
   }
 
   return (
@@ -336,8 +490,8 @@ export function TrainBookingForm({
                 Passenger & booking details
               </CardTitle>
               <CardDescription className="mt-1 text-[13px] leading-relaxed text-graphite/60">
-                Enter journey date, choose your seats on the 2+2 coach grid, and
-                provide passenger contact details.
+                Choose the number of tickets, select seats on the 2+2 coach
+                grid, and enter passenger names.
               </CardDescription>
             </div>
             <Badge
@@ -363,20 +517,46 @@ export function TrainBookingForm({
             </Alert>
           ) : null}
 
-          {submittedPayload ? (
+          {savedBooking ? (
             <Alert className="mb-6 border-signal/30 bg-signal-soft text-graphite">
               <CheckCircle2 className="text-signal" aria-hidden="true" />
               <AlertTitle className="text-[13px] font-semibold text-graphite">
-                Booking details captured (local preview — not saved yet)
+                Booking saved — payment pending
               </AlertTitle>
               <AlertDescription className="text-[12px] leading-relaxed text-graphite/75">
-                {submittedPayload.passenger.name} (
-                {submittedPayload.passenger.email}) ·{" "}
-                {submittedPayload.travelDate} (BST) ·{" "}
-                {submittedPayload.ticketCount}{" "}
-                {submittedPayload.ticketCount === 1 ? "ticket" : "tickets"} ·
-                Seats: {submittedPayload.seatNumbers.join(", ")}. API submission
-                is not connected yet; no booking or PNR has been created.
+                Booking ID{" "}
+                <span className="font-mono font-semibold break-all text-graphite">
+                  {savedBooking.id}
+                </span>
+                . Status:{" "}
+                <span className="font-mono font-semibold text-signal-deep">
+                  {savedBooking.status}
+                </span>
+                . Keep this ID; payment is not connected yet.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {submitError ? (
+            <Alert variant="destructive" className="mb-6">
+              <CircleAlert aria-hidden="true" />
+              <AlertTitle className="text-[13px] font-semibold">
+                Could not save the booking
+              </AlertTitle>
+              <AlertDescription className="text-[12px] leading-relaxed">
+                {submitError}
+                {authRequired && loginHref ? (
+                  <>
+                    {" "}
+                    <Link
+                      href={loginHref}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Sign in to continue
+                    </Link>
+                    .
+                  </>
+                ) : null}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -430,7 +610,7 @@ export function TrainBookingForm({
                       ...current,
                       travelDate: event.target.value,
                     }))
-                    setSubmittedPayload(null)
+                    clearSubmissionFeedback()
                     setErrors((current) => ({
                       ...current,
                       travelDate: undefined,
@@ -458,108 +638,6 @@ export function TrainBookingForm({
                   </p>
                 ) : (
                   <p className={helperClass}>Asia/Dhaka boarding date.</p>
-                )}
-              </div>
-            </div>
-
-            <Separator className="bg-steel-soft" />
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="passenger-name" className={labelClass}>
-                  Passenger full name
-                </Label>
-                <Input
-                  id="passenger-name"
-                  name="passengerName"
-                  type="text"
-                  value={effectiveName}
-                  disabled={!isTrainActive}
-                  onChange={(event) => {
-                    setNameTouched(true)
-                    setDraft((current) => ({
-                      ...current,
-                      passengerName: event.target.value,
-                    }))
-                    setSubmittedPayload(null)
-                    setErrors((current) => ({
-                      ...current,
-                      passengerName: undefined,
-                    }))
-                  }}
-                  maxLength={100}
-                  autoComplete="name"
-                  placeholder="e.g. Rahim Uddin"
-                  aria-invalid={Boolean(errors.passengerName)}
-                  aria-describedby={
-                    errors.passengerName ? "passenger-name-error" : undefined
-                  }
-                  className={cn(inputClass, "mt-2")}
-                />
-                {errors.passengerName ? (
-                  <p
-                    id="passenger-name-error"
-                    className="mt-1.5 flex items-center gap-1.5 text-[12px] text-destructive"
-                  >
-                    <CircleAlert
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0"
-                    />
-                    {errors.passengerName}
-                  </p>
-                ) : (
-                  <p className={helperClass}>
-                    Name printed on the booking record and e-ticket.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="passenger-email" className={labelClass}>
-                  Passenger email
-                </Label>
-                <Input
-                  id="passenger-email"
-                  name="passengerEmail"
-                  type="email"
-                  value={effectiveEmail}
-                  disabled={!isTrainActive}
-                  onChange={(event) => {
-                    setEmailTouched(true)
-                    setDraft((current) => ({
-                      ...current,
-                      passengerEmail: event.target.value,
-                    }))
-                    setSubmittedPayload(null)
-                    setErrors((current) => ({
-                      ...current,
-                      passengerEmail: undefined,
-                    }))
-                  }}
-                  maxLength={120}
-                  autoComplete="email"
-                  placeholder="e.g. rahim@example.com"
-                  aria-invalid={Boolean(errors.passengerEmail)}
-                  aria-describedby={
-                    errors.passengerEmail ? "passenger-email-error" : undefined
-                  }
-                  className={cn(inputClass, "mt-2")}
-                />
-                {errors.passengerEmail ? (
-                  <p
-                    id="passenger-email-error"
-                    className="mt-1.5 flex items-center gap-1.5 text-[12px] text-destructive"
-                  >
-                    <CircleAlert
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0"
-                    />
-                    {errors.passengerEmail}
-                  </p>
-                ) : (
-                  <p className={helperClass}>
-                    Used for booking confirmation e-ticket delivery.
-                  </p>
                 )}
               </div>
             </div>
@@ -616,9 +694,8 @@ export function TrainBookingForm({
                     </Button>
                   </div>
                   <p className={helperClass}>
-                    Book one or multiple tickets in a single booking. Selecting
-                    extra seats on the grid automatically increases the ticket
-                    count.
+                    Book one or multiple tickets. A passenger name field is
+                    added for each ticket below.
                   </p>
                   {errors.ticketCount ? (
                     <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-destructive">
@@ -645,7 +722,10 @@ export function TrainBookingForm({
                   >
                     <Sparkles aria-hidden="true" className="size-3.5" />
                     Auto-select{" "}
-                    {Math.max(0, draft.ticketCount - draft.seatNumbers.length)}{" "}
+                    {Math.max(
+                      0,
+                      draft.ticketCount - draft.seatNumbers.length
+                    )}{" "}
                     {draft.ticketCount - draft.seatNumbers.length === 1
                       ? "seat"
                       : "seats"}
@@ -664,6 +744,83 @@ export function TrainBookingForm({
                   ) : null}
                 </div>
               </div>
+
+              <div className="space-y-4">
+                <div>
+                  <p className={labelClass}>
+                    Passenger names ({draft.ticketCount}{" "}
+                    {draft.ticketCount === 1 ? "passenger" : "passengers"})
+                  </p>
+                  <p className="mt-1 text-[12px] text-graphite/60">
+                    Passenger 1 defaults to your signed-in account name and can
+                    be changed anytime.
+                  </p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {effectivePassengerNames.map((passengerName, index) => {
+                    const seatNumber = draft.seatNumbers[index]
+                    const fieldError = errors.passengerNames?.[index]
+                    const inputId = `passenger-name-${index + 1}`
+                    const errorId = `passenger-name-${index + 1}-error`
+
+                    return (
+                      <div key={index}>
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor={inputId} className={labelClass}>
+                            Passenger {index + 1}
+                            {index === 0 ? " (Signed-in user)" : ""}
+                          </Label>
+                          {seatNumber ? (
+                            <span className="font-mono text-[10px] font-medium text-signal-deep">
+                              Seat {seatNumber}
+                            </span>
+                          ) : null}
+                        </div>
+                        <Input
+                          id={inputId}
+                          name={`passengerName_${index + 1}`}
+                          type="text"
+                          value={passengerName}
+                          disabled={!isTrainActive}
+                          onChange={(event) =>
+                            updatePassengerName(index, event.target.value)
+                          }
+                          maxLength={100}
+                          autoComplete={index === 0 ? "name" : "off"}
+                          placeholder={
+                            index === 0
+                              ? "Your full name (editable)"
+                              : `Full name for Passenger ${index + 1}`
+                          }
+                          aria-invalid={Boolean(fieldError)}
+                          aria-describedby={fieldError ? errorId : undefined}
+                          className={cn(inputClass, "mt-2")}
+                        />
+                        {fieldError ? (
+                          <p
+                            id={errorId}
+                            className="mt-1.5 flex items-center gap-1.5 text-[12px] text-destructive"
+                          >
+                            <CircleAlert
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0"
+                            />
+                            {fieldError}
+                          </p>
+                        ) : index === 0 ? (
+                          <p className={helperClass}>
+                            Pre-filled from your account. You can change it if
+                            booking for someone else.
+                          </p>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <Separator className="bg-steel-soft" />
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -778,7 +935,7 @@ export function TrainBookingForm({
                       ...current,
                       acceptedFinalSale: event.target.checked,
                     }))
-                    setSubmittedPayload(null)
+                    clearSubmissionFeedback()
                     setErrors((current) => ({
                       ...current,
                       acceptedFinalSale: undefined,
@@ -808,11 +965,22 @@ export function TrainBookingForm({
               <Button
                 type="submit"
                 variant="rail"
-                disabled={!isTrainActive}
+                disabled={
+                  !isTrainActive || isSubmitting || Boolean(savedBooking)
+                }
+                aria-busy={isSubmitting || undefined}
                 className="h-11 gap-2 rounded-[4px] bg-signal px-5 text-[14px] font-semibold text-white hover:bg-signal-deep"
               >
-                <Ticket aria-hidden="true" className="size-4" />
-                Review booking details
+                {isSubmitting ? (
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                ) : (
+                  <Ticket aria-hidden="true" className="size-4" />
+                )}
+                {isSubmitting
+                  ? "Saving booking…"
+                  : savedBooking
+                    ? "Booking saved"
+                    : "Save booking"}
               </Button>
 
               <Button
@@ -867,12 +1035,6 @@ export function TrainBookingForm({
                 </dd>
               </div>
               <div className="flex items-start justify-between gap-3">
-                <dt className="text-graphite/55">Passenger</dt>
-                <dd className="text-right font-medium text-graphite">
-                  {effectiveName.trim() || "—"}
-                </dd>
-              </div>
-              <div className="flex items-start justify-between gap-3">
                 <dt className="text-graphite/55">Tickets</dt>
                 <dd className="text-right font-mono text-[13px] font-semibold text-graphite tabular-nums">
                   {draft.ticketCount}{" "}
@@ -884,8 +1046,40 @@ export function TrainBookingForm({
             <Separator className="bg-steel-soft" />
 
             <div>
+              <p className={labelClass}>Passengers ({draft.ticketCount})</p>
+              <ul className="mt-2.5 space-y-2">
+                {effectivePassengerNames.map((passengerName, index) => {
+                  const seatNumber = draft.seatNumbers[index]
+                  return (
+                    <li
+                      key={index}
+                      className="flex items-center justify-between gap-2 rounded-[4px] border border-steel-soft bg-concourse/40 px-2.5 py-2 text-[12px]"
+                    >
+                      <span className="flex min-w-0 items-center gap-1.5 text-graphite">
+                        <UserRound
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-signal"
+                        />
+                        <span className="truncate font-medium">
+                          {index + 1}.{" "}
+                          {passengerName.trim() || "Name not entered"}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] text-graphite/65">
+                        {seatNumber ? `Seat ${seatNumber}` : "No seat"}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+
+            <Separator className="bg-steel-soft" />
+
+            <div>
               <p className={labelClass}>
-                Selected seats ({draft.seatNumbers.length} / {draft.ticketCount})
+                Selected seats ({draft.seatNumbers.length} / {draft.ticketCount}
+                )
               </p>
               {draft.seatNumbers.length === 0 ? (
                 <p className="mt-2 text-[12px] text-graphite/50">

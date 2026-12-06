@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { authClient } from "@/lib/auth-client"
+import { withNextParam } from "@/lib/auth-redirect"
 import { cn } from "@/lib/utils"
 
 type FieldName = "name" | "email" | "password"
@@ -66,8 +67,10 @@ function validate(values: { name: string; email: string; password: string }) {
   return errors
 }
 
-export function RegisterForm() {
+export function RegisterForm({ next = "/" }: { next?: string }) {
   const router = useRouter()
+  const returningToPage = next !== "/"
+  const loginHref = withNextParam("/login", next)
 
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
@@ -85,12 +88,12 @@ export function RegisterForm() {
     }
 
     const timer = window.setTimeout(() => {
-      router.replace("/")
+      router.replace(next)
       router.refresh()
     }, 900)
 
     return () => window.clearTimeout(timer)
-  }, [created, router])
+  }, [created, next, router])
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -274,7 +277,7 @@ export function RegisterForm() {
                 <p className="pt-1 text-[13px] text-graphite/60">
                   Already registered?{" "}
                   <Link
-                    href="/login"
+                    href={loginHref}
                     className={cn(
                       "rounded-[2px] font-semibold text-rail underline-offset-4 transition-colors hover:text-signal hover:underline",
                       focusRing
@@ -284,6 +287,23 @@ export function RegisterForm() {
                   </Link>
                 </p>
               </div>
+
+              {returningToPage ? (
+                <p className="mt-5 flex items-start gap-2 rounded-[6px] border border-signal/20 bg-signal-soft px-3 py-2.5 text-[12px] leading-relaxed text-graphite/75">
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="mt-0.5 size-3.5 shrink-0 text-signal"
+                    strokeWidth={2}
+                  />
+                  <span>
+                    Create an account to continue to{" "}
+                    <span className="font-mono text-[11px] font-medium text-graphite">
+                      {next}
+                    </span>
+                    .
+                  </span>
+                </p>
+              ) : null}
 
               <div className="mt-6 flex gap-3 rounded-[6px] border border-signal/20 bg-signal-soft px-3.5 py-3">
                 <ShieldCheck
@@ -321,16 +341,19 @@ export function RegisterForm() {
                       <span className="font-medium text-graphite">
                         {email.trim()}
                       </span>
-                      . Taking you to the home page…
+                      .{" "}
+                      {returningToPage
+                        ? "Taking you to your booking…"
+                        : "Taking you to the home page…"}
                     </p>
                     <Link
-                      href="/"
+                      href={next}
                       className={cn(
                         "mt-4 inline-flex h-10 items-center gap-2 rounded-[4px] bg-rail px-4 text-[13px] font-semibold text-white transition-colors hover:bg-rail-deep",
                         focusRing
                       )}
                     >
-                      Go to home
+                      {returningToPage ? "Continue to booking" : "Go to home"}
                       <ArrowRight className="size-3.5" aria-hidden="true" />
                     </Link>
                   </motion.div>
@@ -411,7 +434,7 @@ export function RegisterForm() {
                         <p className="mt-1.5 text-[12px] text-graphite/60">
                           Try signing in instead:{" "}
                           <Link
-                            href="/login"
+                            href={loginHref}
                             className={cn(
                               "rounded-[2px] font-semibold text-rail underline underline-offset-2 transition-colors hover:text-signal",
                               focusRing

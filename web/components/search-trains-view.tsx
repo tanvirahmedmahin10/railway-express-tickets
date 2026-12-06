@@ -21,6 +21,8 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { authClient } from "@/lib/auth-client"
+import { withNextParam } from "@/lib/auth-redirect"
 import {
   formatScheduleDuration,
   isOvernightSchedule,
@@ -60,10 +62,27 @@ function buildApiUrl(criteria: SearchCriteria) {
   return qs ? `/api/v1/trains?${qs}` : "/api/v1/trains"
 }
 
-function trainDetailHref(trainId: string, date: string) {
-  return date
-    ? `/trains/${trainId}?date=${encodeURIComponent(date)}`
-    : `/trains/${trainId}`
+function trainBookingHref(trainId: string, criteria: SearchCriteria) {
+  const params = new URLSearchParams()
+
+  if (criteria.from.trim()) {
+    params.set("from", criteria.from.trim())
+  }
+
+  if (criteria.to.trim()) {
+    params.set("to", criteria.to.trim())
+  }
+
+  if (criteria.date) {
+    params.set("date", criteria.date)
+  }
+
+  if (criteria.q.trim()) {
+    params.set("q", criteria.q.trim())
+  }
+
+  const qs = params.toString()
+  return qs ? `/trains/${trainId}?${qs}` : `/trains/${trainId}`
 }
 
 export function SearchTrainsView({
@@ -80,6 +99,8 @@ export function SearchTrainsView({
   autoLoad?: boolean
 }) {
   const router = useRouter()
+  const { data: session } = authClient.useSession()
+  const isSignedIn = Boolean(session?.user)
   const [criteria, setCriteria] = useState<SearchCriteria>({
     from: initialFrom,
     to: initialTo,
@@ -471,7 +492,15 @@ export function SearchTrainsView({
                       <div className="flex items-center border-t border-steel-soft pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
                         {isActive ? (
                           <Link
-                            href={trainDetailHref(train.id, criteria.date)}
+                            href={(() => {
+                              const bookingHref = trainBookingHref(
+                                train.id,
+                                criteria
+                              )
+                              return isSignedIn
+                                ? bookingHref
+                                : withNextParam("/login", bookingHref)
+                            })()}
                             className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[4px] bg-signal px-5 text-[13px] font-semibold text-white transition-colors hover:bg-signal-deep focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-timetable focus-visible:outline-none lg:w-auto"
                           >
                             Book this train

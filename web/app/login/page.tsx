@@ -2,32 +2,13 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 import { LoginForm } from "@/components/login-form"
+import { safeAuthRedirect } from "@/lib/auth-redirect"
 import { getSessionUser } from "@/lib/server-session"
 
 export const metadata: Metadata = {
   title: "Sign in — RailExpress",
   description:
     "Sign in to your RailExpress account to reach your bookings and role-specific workspace.",
-}
-
-/**
- * Only same-site paths are allowed as a post-login destination, so a crafted
- * `?next=` cannot turn the login page into an open redirect.
- */
-function safeNext(value: string | string[] | undefined) {
-  const target = Array.isArray(value) ? value[0] : value
-
-  if (
-    !target ||
-    !target.startsWith("/") ||
-    target.startsWith("//") ||
-    target.startsWith("/\\") ||
-    target === "/login"
-  ) {
-    return "/dashboard"
-  }
-
-  return target
 }
 
 export default async function LoginPage({
@@ -39,7 +20,7 @@ export default async function LoginPage({
   }>
 }) {
   const params = await searchParams
-  const next = safeNext(params.next ?? params.returnUrl)
+  const next = safeAuthRedirect(params.next ?? params.returnUrl, "/dashboard")
 
   if (await getSessionUser()) {
     redirect(next)
