@@ -70,6 +70,11 @@ export interface ListBookingsResult {
   totalItems: number
 }
 
+export interface ListTrainBookingsResult {
+  bookings: BookingDTO[]
+  totalItems: number
+}
+
 /**
  * Business-rule failure raised by the service layer. The controller maps
  * `status` / `code` straight into the standard error envelope.
@@ -277,6 +282,38 @@ export async function listBookings({
 
   if (status) {
     filter.status = status
+  }
+
+  const [bookings, totalItems] = await Promise.all([
+    bookingCollection
+      .find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray(),
+    bookingCollection.countDocuments(filter),
+  ])
+
+  return {
+    bookings: bookings.map((booking) => toBookingDTO(booking)),
+    totalItems,
+  }
+}
+
+/** Loads every booking recorded against one train, newest first. */
+export async function listBookingsByTrainId({
+  trainId,
+  page,
+  limit,
+}: {
+  trainId: string
+  page: number
+  limit: number
+}): Promise<ListTrainBookingsResult> {
+  await ensureBookingIndexes()
+
+  const filter: Filter<BookingDocument> = {
+    "train.trainId": new ObjectId(trainId),
   }
 
   const [bookings, totalItems] = await Promise.all([

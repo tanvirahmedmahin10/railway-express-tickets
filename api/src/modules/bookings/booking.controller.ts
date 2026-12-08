@@ -9,6 +9,7 @@ import {
   getBookingById,
   initiateBookingPayment,
   listBookings,
+  listBookingsByTrainId,
   type BookingActor,
   type CreateBookingInput,
 } from "./booking.service.ts"
@@ -48,6 +49,13 @@ function readActor(res: Response): BookingActor {
 
 function readBookingId(req: Request): string | null {
   const raw = req.params.bookingId
+  const value = Array.isArray(raw) ? raw[0] : raw
+
+  return typeof value === "string" && ObjectId.isValid(value) ? value : null
+}
+
+function readTrainId(req: Request): string | null {
+  const raw = req.params.trainId
   const value = Array.isArray(raw) ? raw[0] : raw
 
   return typeof value === "string" && ObjectId.isValid(value) ? value : null
@@ -302,6 +310,45 @@ export async function listBookingsHandler(req: Request, res: Response) {
     }
 
     sendInternalError(res, "Could not load bookings.")
+  }
+}
+
+/** `GET /api/v1/bookings/train/:trainId` — staff view of a train's bookings. */
+export async function listTrainBookingsHandler(req: Request, res: Response) {
+  const trainId = readTrainId(req)
+
+  if (!trainId) {
+    sendValidationError(res, "Train id must be a valid ObjectId.")
+    return
+  }
+
+  const page = Math.min(toPositiveInt(req.query.page, 1), 10_000)
+  const limit = Math.min(
+    toPositiveInt(req.query.limit, DEFAULT_PAGE_SIZE),
+    MAX_PAGE_SIZE
+  )
+
+  try {
+    const { bookings, totalItems } = await listBookingsByTrainId({
+      trainId,
+      page,
+      limit,
+    })
+    const totalPages = Math.ceil(totalItems / limit)
+
+    res.json({
+      data: bookings,
+      pagination: {
+        page,
+        limit,
+        totalItems,
+        totalPages,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      },
+    })
+  } catch {
+    sendInternalError(res, "Could not load bookings for this train.")
   }
 }
 

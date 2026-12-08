@@ -2026,6 +2026,46 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
 
+  /v1/bookings/train/{trainId}:
+    get:
+      tags: [Bookings]
+      summary: List saved bookings for one train
+      description: |
+        Staff-only read of every booking recorded against a train. The scaffold
+        reads the `bookings` collection directly and does not aggregate or join
+        other collections yet.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: trainId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated bookings recorded against the train.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SavedBooking'
+                  pagination:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
   /v1/bookings/{bookingId}:
     get:
       tags: [Bookings]
