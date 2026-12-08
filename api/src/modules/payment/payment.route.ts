@@ -45,8 +45,8 @@ paymentRouter.post('/init',async (req,res)=>{
         currency: 'BDT',
         tran_id: tranId,
         success_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/success`,
-        fail_url: 'http://localhost:3000/payment/failure',
-        cancel_url: 'http://localhost:3000/payment/cancel',
+        fail_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/failure`,
+        cancel_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/cancel`,
         ipn_url: 'http://localhost:3000/payment/ipn',
         shipping_method: 'Courier',
         product_name: 'Computer.',
@@ -71,21 +71,42 @@ paymentRouter.post('/init',async (req,res)=>{
         ship_country: 'Bangladesh',
     };
     
-     getSSLCz().init(data).then(apiResponse => {
-        // Redirect the user to payment gateway
-        let GatewayPageURL = apiResponse.GatewayPageURL
-        res.send({
-            success:true,
-            url:GatewayPageURL})
-        console.log('Redirecting to: ', GatewayPageURL)
-    });
+     const apiResponse = await getSSLCz().init(data)
+
+     // Remember the gateway transaction id so the callback can find this booking.
+     await bookingCollection.updateOne(
+       { _id: booking._id },
+       { $set: { tranId, updatedAt: new Date() } }
+     )
+
+     // Redirect the user to payment gateway
+     res.send({
+        success:true,
+        url:apiResponse.GatewayPageURL})
+     console.log('Redirecting to: ', apiResponse.GatewayPageURL)
 })
 paymentRouter.post('/success',async(req,res)=>{
- const {val_id}=req.body
+ const {tran_id,val_id}=req.body
  const validationData={
   val_id
  }
  const validationResponse=await getSSLCz().validate(validationData)
  console.log('after validation',validationResponse);
-  res.redirect(`${process.env.CLIENT_HOST_URL}/payment/success`)
+
+ const isValid=validationResponse.status==='VALID'||validationResponse.status==='VALIDATED'
+
+ // Only a validated transaction may mark the booking as paid.
+ const updateResult=isValid&&typeof tran_id==='string'&&tran_id
+  ? await bookingCollection.updateOne(
+      { tranId: tran_id },
+      { $set: { status: 'PAID', updatedAt: new Date() } }
+    )
+  : null
+
+ if(updateResult&&updateResult.matchedCount>0){
+  res.redirect(303, `${process.env.CLIENT_HOST_URL}/payment/success?tranId=${encodeURIComponent(tran_id)}`)
+  return
+ }
+
+ res.redirect(303, `${process.env.CLIENT_HOST_URL}/payment/failure`)
 })
