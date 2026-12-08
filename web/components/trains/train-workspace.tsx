@@ -5,11 +5,11 @@ import { useEffect, useState } from "react"
 import {
   CheckCircle2,
   CircleAlert,
-  Eye,
   Loader2,
   Pencil,
   Plus,
   RefreshCw,
+  Ticket,
   Trash2,
   Train as TrainIcon,
 } from "lucide-react"
@@ -389,17 +389,19 @@ export function TrainWorkspace({
                         </TableCell>
                         <TableCell className="px-4 py-3.5">
                           <div className="flex justify-end gap-1.5">
-                            <Button
-                              type="button"
-                              variant="rail-outline"
-                              size="sm"
-                              disabled
-                              title="Train details are coming soon"
-                              className="h-8 gap-1.5 rounded-[4px] px-2.5 text-[12px]"
+                            <Link
+                              href={`/tickets?trainId=${train.id}`}
+                              className={cn(
+                                buttonVariants({
+                                  variant: "rail-outline",
+                                  size: "sm",
+                                }),
+                                "h-8 gap-1.5 rounded-[4px] px-2.5 text-[12px]"
+                              )}
                             >
-                              <Eye aria-hidden="true" className="size-3.5" />
-                              View
-                            </Button>
+                              <Ticket aria-hidden="true" className="size-3.5" />
+                              Tickets
+                            </Link>
                             <Button
                               type="button"
                               variant="rail-outline"
@@ -490,17 +492,19 @@ export function TrainWorkspace({
                     </dl>
 
                     <div className="mt-3 flex gap-2">
-                      <Button
-                        type="button"
-                        variant="rail-outline"
-                        size="sm"
-                        disabled
-                        title="Train details are coming soon"
-                        className="h-9 flex-1 gap-1.5 rounded-[4px] text-[12px]"
+                      <Link
+                        href={`/tickets?trainId=${train.id}`}
+                        className={cn(
+                          buttonVariants({
+                            variant: "rail-outline",
+                            size: "sm",
+                          }),
+                          "h-9 flex-1 gap-1.5 rounded-[4px] text-[12px]"
+                        )}
                       >
-                        <Eye aria-hidden="true" className="size-3.5" />
-                        View
-                      </Button>
+                        <Ticket aria-hidden="true" className="size-3.5" />
+                        Tickets
+                      </Link>
                       <Button
                         type="button"
                         variant="rail-outline"
