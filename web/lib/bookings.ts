@@ -31,6 +31,7 @@ export type BookingRecord = {
   passengers: BookingPassenger[]
   pricing: {
     currency: "BDT"
+    unitFareBdt?: number | null
     totalFareBdt: number | null
   }
   createdAt: string

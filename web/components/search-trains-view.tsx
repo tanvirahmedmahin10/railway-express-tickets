@@ -25,6 +25,7 @@ import { authClient } from "@/lib/auth-client"
 import { withNextParam } from "@/lib/auth-redirect"
 import {
   formatScheduleDuration,
+  formatTrainFare,
   isOvernightSchedule,
   STATUS_LABELS,
   type PublicTrainRecord,
@@ -41,7 +42,7 @@ type PublicTrainsResponse = {
   }
 }
 
-type SortOption = "departure" | "name" | "capacity"
+type SortOption = "departure" | "fare" | "name" | "capacity"
 
 function buildApiUrl(criteria: SearchCriteria) {
   const params = new URLSearchParams()
@@ -187,6 +188,10 @@ export function SearchTrainsView({
       : trains
 
     return [...filtered].sort((a, b) => {
+      if (sortBy === "fare") {
+        return a.fareBdt - b.fareBdt || a.departureTime.localeCompare(b.departureTime)
+      }
+
       if (sortBy === "name") {
         return a.name.localeCompare(b.name) || a.code.localeCompare(b.code)
       }
@@ -320,6 +325,7 @@ export function SearchTrainsView({
                   className="h-8 rounded-[4px] border border-steel bg-concourse/50 px-2.5 text-[12px] font-medium text-graphite outline-none focus-visible:border-signal focus-visible:ring-2 focus-visible:ring-signal/20"
                 >
                   <option value="departure">Departure time</option>
+                  <option value="fare">Fare (lowest)</option>
                   <option value="name">Train name</option>
                   <option value="capacity">Seat capacity</option>
                 </select>
@@ -489,7 +495,19 @@ export function SearchTrainsView({
                         </div>
                       </div>
 
-                      <div className="flex items-center border-t border-steel-soft pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+                      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-steel-soft pt-4 lg:flex-col lg:items-end lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+                        <div className="text-left lg:text-right">
+                          <p className="font-mono text-[9px] tracking-[0.1em] text-graphite/50 uppercase">
+                            Ticket price
+                          </p>
+                          <p className="mt-0.5 font-mono text-[18px] leading-none font-semibold text-graphite tabular-nums">
+                            {formatTrainFare(train.fareBdt)}
+                          </p>
+                          <p className="mt-1 font-mono text-[10px] text-graphite/50">
+                            per seat
+                          </p>
+                        </div>
+
                         {isActive ? (
                           <Link
                             href={(() => {

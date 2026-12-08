@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import {
+  formatTrainFare,
   formatTrainRoute,
   formatTrainSchedule,
   isOvernightSchedule,
@@ -51,6 +52,7 @@ type TrainDraft = {
   destination: string
   departureTime: string
   arrivalTime: string
+  fareBdt: string
   seatCapacity: string
   status: TrainStatus
 }
@@ -62,6 +64,7 @@ type FieldKey =
   | "destination"
   | "departureTime"
   | "arrivalTime"
+  | "fareBdt"
   | "seatCapacity"
 type FieldErrors = Partial<Record<FieldKey, string>>
 
@@ -77,6 +80,7 @@ const EMPTY_DRAFT: TrainDraft = {
   destination: "",
   departureTime: "",
   arrivalTime: "",
+  fareBdt: "",
   seatCapacity: "",
   status: "ACTIVE",
 }
@@ -108,6 +112,7 @@ function toDraft(train: TrainRecord | null | undefined): TrainDraft {
     destination: train.destination ?? "",
     departureTime: train.departureTime ?? "",
     arrivalTime: train.arrivalTime ?? "",
+    fareBdt: train.fareBdt ? String(train.fareBdt) : "",
     seatCapacity: String(train.seatCapacity),
     status: train.status,
   }
@@ -121,6 +126,7 @@ function validate(draft: TrainDraft): FieldErrors {
   const destination = draft.destination.trim()
   const departureTime = draft.departureTime.trim()
   const arrivalTime = draft.arrivalTime.trim()
+  const fareBdt = Number(draft.fareBdt)
   const capacity = Number(draft.seatCapacity)
 
   if (name.length < 2 || name.length > 80) {
@@ -153,6 +159,14 @@ function validate(draft: TrainDraft): FieldErrors {
   }
 
   if (
+    draft.fareBdt.trim() === "" ||
+    !Number.isInteger(fareBdt) ||
+    fareBdt < 1
+  ) {
+    errors.fareBdt = "Enter a whole number ticket price in BDT (at least 1)."
+  }
+
+  if (
     draft.seatCapacity.trim() === "" ||
     !Number.isInteger(capacity) ||
     capacity < 1 ||
@@ -172,6 +186,7 @@ function toPayload(draft: TrainDraft): TrainInput {
     destination: draft.destination.trim(),
     departureTime: draft.departureTime.trim(),
     arrivalTime: draft.arrivalTime.trim(),
+    fareBdt: Number(draft.fareBdt),
     seatCapacity: Number(draft.seatCapacity),
     status: draft.status,
   }
@@ -362,9 +377,9 @@ export function TrainForm({
                 {saved.name} ({saved.code}) ·{" "}
                 {formatTrainRoute(saved.origin, saved.destination)} ·{" "}
                 {formatTrainSchedule(saved.departureTime, saved.arrivalTime)}{" "}
-                BST · {saved.seatCapacity} seats · {STATUS_LABELS[saved.status]}
-                . Created by {trainCreatorLabel(saved.createdBy)} (
-                {saved.createdBy.role}).
+                BST · {formatTrainFare(saved.fareBdt)} · {saved.seatCapacity}{" "}
+                seats · {STATUS_LABELS[saved.status]}. Created by{" "}
+                {trainCreatorLabel(saved.createdBy)} ({saved.createdBy.role}).
               </AlertDescription>
             </Alert>
           ) : null}
@@ -601,7 +616,43 @@ export function TrainForm({
               </div>
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-3">
+              <div>
+                <Label htmlFor="train-fare-bdt" className={labelClass}>
+                  Ticket price (BDT)
+                </Label>
+                <Input
+                  id="train-fare-bdt"
+                  name="fareBdt"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  step={1}
+                  value={draft.fareBdt}
+                  onChange={(event) => update("fareBdt", event.target.value)}
+                  aria-invalid={Boolean(errors.fareBdt)}
+                  aria-describedby={
+                    errors.fareBdt ? "train-fare-bdt-error" : undefined
+                  }
+                  placeholder="e.g. 650"
+                  className={cn(inputClass, "mt-2 font-mono")}
+                />
+                {errors.fareBdt ? (
+                  <p
+                    id="train-fare-bdt-error"
+                    className="mt-1.5 flex items-center gap-1.5 text-[12px] text-destructive"
+                  >
+                    <CircleAlert
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    {errors.fareBdt}
+                  </p>
+                ) : (
+                  <p className={helperClass}>Whole-taka fare per seat.</p>
+                )}
+              </div>
+
               <div>
                 <Label htmlFor="seat-capacity" className={labelClass}>
                   Seat capacity

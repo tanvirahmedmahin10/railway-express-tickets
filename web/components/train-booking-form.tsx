@@ -32,7 +32,7 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { authClient } from "@/lib/auth-client"
 import { withNextParam } from "@/lib/auth-redirect"
-import type { PublicTrainRecord } from "@/lib/trains"
+import { formatTrainFare, type PublicTrainRecord } from "@/lib/trains"
 import { cn } from "@/lib/utils"
 
 export type BookingPassengerEntry = {
@@ -1042,6 +1042,18 @@ export function TrainBookingForm({
                 <dd className="text-right font-mono text-[13px] font-semibold text-graphite tabular-nums">
                   {draft.ticketCount}{" "}
                   {draft.ticketCount === 1 ? "ticket" : "tickets"}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-graphite/55">Fare per seat</dt>
+                <dd className="text-right font-mono text-[13px] font-medium text-graphite tabular-nums">
+                  {formatTrainFare(train.fareBdt)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 border-t border-steel-soft pt-3">
+                <dt className="font-semibold text-graphite">Total price</dt>
+                <dd className="text-right font-mono text-[18px] font-semibold text-graphite tabular-nums">
+                  {formatTrainFare(train.fareBdt * draft.ticketCount)}
                 </dd>
               </div>
             </dl>

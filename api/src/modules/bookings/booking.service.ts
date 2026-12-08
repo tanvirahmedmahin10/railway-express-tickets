@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto"
 import { ObjectId, type Filter } from "mongodb"
 
 import { trainCollection } from "../train/train.model.ts"
+import { normalizeStoredFareBdt } from "../train/train.service.ts"
 import {
   bookingCollection,
   type BookingDocument,
@@ -50,7 +51,8 @@ export interface BookingDTO {
   passengers: BookingPassenger[]
   pricing: {
     currency: "BDT"
-    totalFareBdt: number | null
+    unitFareBdt: number
+    totalFareBdt: number
   }
   createdAt: string
   updatedAt: string
@@ -113,6 +115,24 @@ export function ensureBookingIndexes(): Promise<void> {
 }
 
 function toBookingDTO(booking: BookingDocument): BookingDTO {
+  const unitFareBdt =
+    typeof booking.pricing.unitFareBdt === "number" &&
+    Number.isInteger(booking.pricing.unitFareBdt) &&
+    booking.pricing.unitFareBdt >= 1
+      ? booking.pricing.unitFareBdt
+      : typeof booking.pricing.totalFareBdt === "number" &&
+          booking.pricing.totalFareBdt >= 1 &&
+          booking.seatCount > 0
+        ? Math.round(booking.pricing.totalFareBdt / booking.seatCount)
+        : DEFAULT_FALLBACK_UNIT_FARE_BDT
+
+  const totalFareBdt =
+    typeof booking.pricing.totalFareBdt === "number" &&
+    Number.isInteger(booking.pricing.totalFareBdt) &&
+    booking.pricing.totalFareBdt >= 1
+      ? booking.pricing.totalFareBdt
+      : unitFareBdt * booking.seatCount
+
   return {
     id: booking._id.toHexString(),
     status: booking.status,
@@ -140,7 +160,8 @@ function toBookingDTO(booking: BookingDocument): BookingDTO {
     })),
     pricing: {
       currency: booking.pricing.currency,
-      totalFareBdt: booking.pricing.totalFareBdt,
+      unitFareBdt,
+      totalFareBdt,
     },
     createdAt: booking.createdAt.toISOString(),
     updatedAt: booking.updatedAt.toISOString(),
@@ -196,6 +217,8 @@ export async function createBooking(
   }
 
   const now = new Date()
+  const unitFareBdt = normalizeStoredFareBdt(train.fareBdt)
+  const totalFareBdt = unitFareBdt * input.seatNumbers.length
   const booking: BookingDocument = {
     _id: new ObjectId(),
     passengerUserId,
@@ -223,7 +246,8 @@ export async function createBooking(
     ),
     pricing: {
       currency: "BDT",
-      totalFareBdt: input.totalFareBdt,
+      unitFareBdt,
+      totalFareBdt,
     },
     createdAt: now,
     updatedAt: now,
@@ -310,7 +334,7 @@ export async function deleteBooking(
   return result.deletedCount > 0
 }
 
-const DEFAULT_FALLBACK_UNIT_FARE_BDT = 500
+export const DEFAULT_FALLBACK_UNIT_FARE_BDT = 500
 
 export async function initiateBookingPayment(
   bookingId: string,

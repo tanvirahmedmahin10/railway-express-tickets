@@ -444,11 +444,17 @@ export function BookingsView({ createdId = "" }: { createdId?: string }) {
                       ))}
                     </div>
 
-                    <p className="font-mono text-[12px] text-graphite/65">
-                      Total fare:{" "}
+                    <p className="font-mono text-[12px] text-graphite/65 tabular-nums">
+                      Total price:{" "}
                       <span className="font-semibold text-graphite">
                         {formatFareBdt(booking.pricing.totalFareBdt)}
                       </span>
+                      {booking.pricing.unitFareBdt ? (
+                        <span className="ml-2 text-graphite/50">
+                          ({formatFareBdt(booking.pricing.unitFareBdt)} ×{" "}
+                          {booking.seatCount})
+                        </span>
+                      ) : null}
                     </p>
                   </div>
 

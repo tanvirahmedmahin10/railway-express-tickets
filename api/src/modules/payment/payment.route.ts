@@ -1,20 +1,50 @@
+import { randomBytes } from "node:crypto";
 import { Router } from "express";
+import { ObjectId } from "mongodb";
 import paymentController from "./payment.controller.ts";
 import SSLCommerzPayment from 'sslcommerz-lts'
+import { bookingCollection } from "../bookings/booking.model.ts";
+import { DEFAULT_FALLBACK_UNIT_FARE_BDT } from "../bookings/booking.service.ts";
 export const paymentRouter=Router()
 
 paymentRouter.get('/',paymentController.getAllPayments)
 
+const getSSLCz=()=>{
+   const sslcz = new SSLCommerzPayment(process.env.SSLCOMMERZ_STORE_ID, process.env.SSLCOMMERZ_STORE_PASSWD, process.env.SSLCOMMERZ_IS_LIVE==='true')
+   return sslcz
+}
 
-paymentRouter.post('/init',(req,res)=>{
-      // Booking/payment data sent by the client. Not used to build the
-      // SSLCommerz payload yet — logged for the upcoming server-side work.
-      console.log('Payment init payload:', req.body)
+paymentRouter.post('/init',async (req,res)=>{
+      const bookingId = typeof req.body?.bookingId === 'string' ? req.body.bookingId : ''
+
+      if (!ObjectId.isValid(bookingId)) {
+        res.status(400).json({
+          error: { code: 'VALIDATION_ERROR', message: 'Booking id must be a valid ObjectId.' },
+        })
+        return
+      }
+
+      const booking = await bookingCollection.findOne({ _id: new ObjectId(bookingId) })
+
+      if (!booking) {
+        res.status(404).json({
+          error: { code: 'NOT_FOUND', message: 'No booking exists with that id.' },
+        })
+        return
+      }
+
+      // Amount always comes from the saved booking, never from the client.
+      const totalAmount = booking.pricing.totalFareBdt
+        ?? booking.seatCount * DEFAULT_FALLBACK_UNIT_FARE_BDT
+
+      // Unique per call and tied to the train: BRX-<train suffix>-<time><random>.
+      const tranId = `BRX-${booking.train.trainId.toHexString().slice(-8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}${randomBytes(2).toString('hex').toUpperCase()}`
+
       const data = {
-        total_amount: 100,
+        total_amount: totalAmount,
         currency: 'BDT',
-        tran_id: 'REF123', // use unique tran_id for each api call
-        success_url: 'http://localhost:3000/payment/success',
+        tran_id: tranId,
+        success_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/success`,
         fail_url: 'http://localhost:3000/payment/failure',
         cancel_url: 'http://localhost:3000/payment/cancel',
         ipn_url: 'http://localhost:3000/payment/ipn',
@@ -40,8 +70,8 @@ paymentRouter.post('/init',(req,res)=>{
         ship_postcode: 1000,
         ship_country: 'Bangladesh',
     };
-     const sslcz = new SSLCommerzPayment(process.env.SSLCOMMERZ_STORE_ID, process.env.SSLCOMMERZ_STORE_PASSWD, process.env.SSLCOMMERZ_IS_LIVE==='true')
-     sslcz.init(data).then(apiResponse => {
+    
+     getSSLCz().init(data).then(apiResponse => {
         // Redirect the user to payment gateway
         let GatewayPageURL = apiResponse.GatewayPageURL
         res.send({
@@ -49,4 +79,13 @@ paymentRouter.post('/init',(req,res)=>{
             url:GatewayPageURL})
         console.log('Redirecting to: ', GatewayPageURL)
     });
+})
+paymentRouter.post('/success',async(req,res)=>{
+ const {val_id}=req.body
+ const validationData={
+  val_id
+ }
+ const validationResponse=await getSSLCz().validate(validationData)
+ console.log('after validation',validationResponse);
+  res.redirect(`${process.env.CLIENT_HOST_URL}/payment/success`)
 })

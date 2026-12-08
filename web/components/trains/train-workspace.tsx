@@ -44,6 +44,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  formatTrainFare,
   formatTrainRoute,
   formatTrainSchedule,
   formatTrainTimestamp,
@@ -333,6 +334,7 @@ export function TrainWorkspace({
                       <TableHead className={cn(headClass, "pl-4")}>Train</TableHead>
                       <TableHead className={headClass}>Route</TableHead>
                       <TableHead className={headClass}>Schedule (BST)</TableHead>
+                      <TableHead className={headClass}>Fare</TableHead>
                       <TableHead className={headClass}>Seats</TableHead>
                       <TableHead className={headClass}>Status</TableHead>
                       <TableHead className={headClass}>Created by</TableHead>
@@ -364,6 +366,9 @@ export function TrainWorkspace({
                             train.departureTime,
                             train.arrivalTime
                           )}
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5 font-mono text-[12px] font-medium text-graphite">
+                          {formatTrainFare(train.fareBdt)}
                         </TableCell>
                         <TableCell className="px-4 py-3.5 font-mono text-[12px] text-graphite/70">
                           {train.seatCapacity}
@@ -456,6 +461,14 @@ export function TrainWorkspace({
                             train.departureTime,
                             train.arrivalTime
                           )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-mono text-[9px] tracking-[0.1em] text-graphite/40 uppercase">
+                          Fare
+                        </dt>
+                        <dd className="mt-0.5 font-mono text-[12px] font-medium text-graphite">
+                          {formatTrainFare(train.fareBdt)}
                         </dd>
                       </div>
                       <div>

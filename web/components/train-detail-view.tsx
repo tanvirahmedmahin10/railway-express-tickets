@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/card"
 import {
   formatScheduleDuration,
+  formatTrainFare,
   isOvernightSchedule,
   STATUS_LABELS,
   type PublicTrainRecord,
@@ -267,7 +268,19 @@ export function TrainDetailView({
             </div>
           </div>
 
-          <dl className="grid gap-4 sm:grid-cols-3">
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-[8px] border border-steel-soft bg-concourse/35 px-4 py-3.5">
+              <dt className="font-mono text-[10px] tracking-[0.1em] text-graphite/50 uppercase">
+                Ticket price
+              </dt>
+              <dd className="mt-1.5 font-mono text-[16px] font-semibold text-graphite tabular-nums">
+                {formatTrainFare(train.fareBdt)}
+                <span className="ml-1 text-[11px] font-normal text-graphite/55">
+                  / seat
+                </span>
+              </dd>
+            </div>
+
             <div className="rounded-[8px] border border-steel-soft bg-concourse/35 px-4 py-3.5">
               <dt className="font-mono text-[10px] tracking-[0.1em] text-graphite/50 uppercase">
                 Seat capacity

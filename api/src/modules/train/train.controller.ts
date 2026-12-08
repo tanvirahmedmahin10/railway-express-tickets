@@ -114,6 +114,17 @@ function parseCreate(body: Body): { value: TrainInput } | { error: string } {
     return { error: "Arrival time must be different from departure time." }
   }
 
+  const fareBdt = Number(body.fareBdt)
+
+  if (
+    body.fareBdt === undefined ||
+    body.fareBdt === "" ||
+    !Number.isInteger(fareBdt) ||
+    fareBdt < 1
+  ) {
+    return { error: "Ticket price must be a whole number of BDT (at least 1)." }
+  }
+
   const seatCapacity = Number(body.seatCapacity)
 
   if (
@@ -146,6 +157,7 @@ function parseCreate(body: Body): { value: TrainInput } | { error: string } {
       destination,
       departureTime,
       arrivalTime,
+      fareBdt,
       seatCapacity,
       status,
     },
@@ -238,6 +250,18 @@ function parsePatch(body: Body): { value: TrainPatch } | { error: string } {
     patch.departureTime === patch.arrivalTime
   ) {
     return { error: "Arrival time must be different from departure time." }
+  }
+
+  if (body.fareBdt !== undefined) {
+    const fareBdt = Number(body.fareBdt)
+
+    if (body.fareBdt === "" || !Number.isInteger(fareBdt) || fareBdt < 1) {
+      return {
+        error: "Ticket price must be a whole number of BDT (at least 1).",
+      }
+    }
+
+    patch.fareBdt = fareBdt
   }
 
   if (body.seatCapacity !== undefined) {

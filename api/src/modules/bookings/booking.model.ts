@@ -50,7 +50,9 @@ export interface BookingCustomer {
 
 export interface BookingPricing {
   currency: "BDT"
-  /** Integer BDT total, or `null` until fares exist on the train record. */
+  /** Integer BDT fare per seat, frozen from the train at booking time. */
+  unitFareBdt?: number | null
+  /** Integer BDT total (`unitFareBdt * seatCount`). */
   totalFareBdt: number | null
 }
 

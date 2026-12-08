@@ -21,6 +21,7 @@ export type PublicTrainRecord = {
   destination: string
   departureTime: string
   arrivalTime: string
+  fareBdt: number
   seatCapacity: number
   seatLayout: TrainSeatLayout
   status: TrainStatus
@@ -39,6 +40,7 @@ export type TrainInput = {
   destination: string
   departureTime: string
   arrivalTime: string
+  fareBdt: number
   seatCapacity: number
   status: TrainStatus
 }
@@ -136,6 +138,14 @@ export function formatTrainSchedule(
 
   const overnight = isOvernightSchedule(departureTime, arrivalTime)
   return `${departureTime || "—"} – ${arrivalTime || "—"}${overnight ? " (+1d)" : ""}`
+}
+
+export function formatTrainFare(fareBdt: number) {
+  if (!Number.isFinite(fareBdt) || fareBdt < 1) {
+    return "—"
+  }
+
+  return `৳ ${Math.round(fareBdt).toLocaleString("en-US")} BDT`
 }
 
 export function trainCreatorLabel(creator: TrainCreator) {

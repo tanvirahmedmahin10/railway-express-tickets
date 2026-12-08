@@ -62,6 +62,7 @@ type BookingReview = {
   passengers: BookingPassenger[]
   pricing: {
     currency: string
+    unitFareBdt?: number | null
     totalFareBdt: number | null
   }
   createdAt: string
@@ -356,11 +357,13 @@ export function PaymentReview({ bookingId }: { bookingId: string }) {
   }
   const totalFare = pricing.totalFareBdt
   const unitFare =
-    totalFare !== null &&
-    booking.seatCount > 0 &&
-    totalFare % booking.seatCount === 0
-      ? totalFare / booking.seatCount
-      : null
+    typeof pricing.unitFareBdt === "number" && pricing.unitFareBdt >= 1
+      ? pricing.unitFareBdt
+      : totalFare !== null &&
+          booking.seatCount > 0 &&
+          totalFare % booking.seatCount === 0
+        ? totalFare / booking.seatCount
+        : null
   const isUnpaid = booking.status === "UNPAID"
 
   const backHref = booking.travelDate

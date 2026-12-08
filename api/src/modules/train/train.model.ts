@@ -34,6 +34,8 @@ export interface TrainDocument {
   destination: string
   departureTime: string
   arrivalTime: string
+  /** Integer ticket price per seat in BDT (>= 1). */
+  fareBdt: number
   seatCapacity: number
   seatLayout: TrainSeatLayout
   status: TrainStatus

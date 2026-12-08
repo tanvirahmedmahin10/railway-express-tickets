@@ -33,6 +33,7 @@ export interface TrainDTO {
   destination: string
   departureTime: string
   arrivalTime: string
+  fareBdt: number
   seatCapacity: number
   seatLayout: TrainSeatLayout
   status: TrainStatus
@@ -48,6 +49,7 @@ export interface TrainInput {
   destination: string
   departureTime: string
   arrivalTime: string
+  fareBdt: number
   seatCapacity: number
   status?: TrainStatus
 }
@@ -59,6 +61,7 @@ export interface TrainPatch {
   destination?: string
   departureTime?: string
   arrivalTime?: string
+  fareBdt?: number
   seatCapacity?: number
   status?: TrainStatus
 }
@@ -71,6 +74,7 @@ export interface PublicTrainDTO {
   destination: string
   departureTime: string
   arrivalTime: string
+  fareBdt: number
   seatCapacity: number
   seatLayout: TrainSeatLayout
   status: TrainStatus
@@ -123,6 +127,17 @@ function normalizeStoredTime(value: unknown): string {
   }
 
   return ""
+}
+
+const DEFAULT_TRAIN_FARE_BDT = 500
+
+export function normalizeStoredFareBdt(value: unknown): number {
+  const parsed = Number(value)
+  if (Number.isInteger(parsed) && parsed >= 1) {
+    return parsed
+  }
+
+  return DEFAULT_TRAIN_FARE_BDT
 }
 
 function normalizeStoredStation(value: unknown): string {
@@ -197,6 +212,7 @@ async function migrateLegacyTrains(): Promise<number> {
           destination: normalizeStoredStation(train.destination),
           departureTime: normalizeStoredTime(train.departureTime),
           arrivalTime: normalizeStoredTime(train.arrivalTime),
+          fareBdt: normalizeStoredFareBdt(train.fareBdt),
           seatCapacity,
           seatLayout: FIXED_SEAT_LAYOUT,
           status: isTrainStatus(train.status) ? train.status : "ACTIVE",
@@ -292,6 +308,7 @@ function toPublicTrainDTO(train: TrainDocument): PublicTrainDTO {
     destination: normalizeStoredStation(train.destination),
     departureTime: normalizeStoredTime(train.departureTime),
     arrivalTime: normalizeStoredTime(train.arrivalTime),
+    fareBdt: normalizeStoredFareBdt(train.fareBdt),
     seatCapacity: train.seatCapacity,
     seatLayout: train.seatLayout,
     status: train.status,
@@ -358,6 +375,7 @@ function toTrainDTO(train: TrainDocument): TrainDTO {
     destination: normalizeStoredStation(train.destination),
     departureTime: normalizeStoredTime(train.departureTime),
     arrivalTime: normalizeStoredTime(train.arrivalTime),
+    fareBdt: normalizeStoredFareBdt(train.fareBdt),
     seatCapacity: train.seatCapacity,
     seatLayout: train.seatLayout,
     status: train.status,
@@ -457,6 +475,7 @@ export async function createTrain(
     destination: input.destination,
     departureTime: input.departureTime,
     arrivalTime: input.arrivalTime,
+    fareBdt: input.fareBdt,
     seatCapacity: input.seatCapacity,
     seatLayout: FIXED_SEAT_LAYOUT,
     status: input.status ?? "ACTIVE",
@@ -506,6 +525,10 @@ export async function updateTrain(
 
   if (patch.arrivalTime !== undefined) {
     updates.arrivalTime = patch.arrivalTime
+  }
+
+  if (patch.fareBdt !== undefined) {
+    updates.fareBdt = patch.fareBdt
   }
 
   if (patch.seatCapacity !== undefined) {
