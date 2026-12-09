@@ -1,10 +1,19 @@
 import type { Request, Response } from "express"
 
 import { isUserRole } from "./admin-user.model.ts"
-import { listUsers, updateUserRole } from "./admin-user.service.ts"
+import {
+  getDashboardOverview,
+  listUsers,
+  updateUserRole,
+} from "./admin-user.service.ts"
 
 const DEFAULT_PAGE_SIZE = 10
 const MAX_PAGE_SIZE = 50
+const DEFAULT_TREND_DAYS = 14
+const MIN_TREND_DAYS = 7
+const MAX_TREND_DAYS = 90
+const DEFAULT_TOP_N = 5
+const MAX_TOP_N = 10
 
 function toPositiveInt(value: unknown, fallback: number) {
   if (typeof value !== "string") {
@@ -46,6 +55,36 @@ export async function listAdminUsers(req: Request, res: Response) {
       error: {
         code: "INTERNAL_ERROR",
         message: "Could not load users.",
+      },
+    })
+  }
+}
+
+/**
+ * `GET /api/v1/admin/dashboard`
+ *
+ * Returns every overview widget in one payload so the admin page needs a
+ * single request. Optional query params: `days` (7-90, default 14) and
+ * `topN` (1-10, default 5).
+ */
+export async function getAdminDashboard(req: Request, res: Response) {
+  const days = Math.min(
+    Math.max(toPositiveInt(req.query.days, DEFAULT_TREND_DAYS), MIN_TREND_DAYS),
+    MAX_TREND_DAYS
+  )
+  const topN = Math.min(
+    Math.max(toPositiveInt(req.query.topN, DEFAULT_TOP_N), 1),
+    MAX_TOP_N
+  )
+
+  try {
+    const overview = await getDashboardOverview({ days, topN })
+    res.json({ data: overview })
+  } catch {
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Could not load dashboard metrics.",
       },
     })
   }

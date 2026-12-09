@@ -13,7 +13,9 @@ router.use("/trains", publicTrainRouter)
 router.use("/admin/trains", trainRouter)
 router.use("/availability", availabilityRouter)
 router.use("/payments", paymentRouter)
-router.use("/admin/users", adminUserRouter)
+// Admin console: `/admin/dashboard`, `/admin/users`, `/admin/users/:id/role`.
+// More specific `/admin/trains` is mounted above, so it still wins.
+router.use("/admin", adminUserRouter)
 router.use("/bookings", bookingRouter)
 
 export default router
