@@ -12,6 +12,7 @@ import {
   LogIn,
   MapPin,
   Menu,
+  MessageSquare,
   ReceiptText,
   Route,
   Search,
@@ -55,6 +56,13 @@ const ALL_ROLES: Role[] = ["passenger", "operator", "admin"]
  * whose `roles` include the signed-in role.
  */
 const WORKSPACE_LINKS: WorkspaceLink[] = [
+  {
+    href: "/dashboard/chat",
+    label: "Chat",
+    description: "Ask about trains and bookings",
+    icon: MessageSquare,
+    roles: ALL_ROLES,
+  },
   {
     href: "/search",
     label: "Search trains",
