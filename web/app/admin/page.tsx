@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react"
 
+import { AdminOverview } from "@/components/admin/admin-overview"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = {
@@ -22,13 +23,6 @@ export const metadata: Metadata = {
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-timetable"
-
-const KPIS = [
-  { label: "Scheduled trips", note: "Awaiting API" },
-  { label: "Confirmed bookings", note: "CONFIRMED only" },
-  { label: "Seats sold", note: "CONFIRMED only" },
-  { label: "Confirmed revenue", note: "BDT • CONFIRMED only" },
-] as const
 
 const WORKSPACES = [
   {
@@ -84,37 +78,7 @@ const WORKSPACES = [
 export default function AdminOverviewPage() {
   return (
     <div className="space-y-8">
-      <header>
-        <p className="flex items-center gap-2 font-mono text-[10px] font-medium tracking-[0.14em] text-signal uppercase">
-          <span aria-hidden="true" className="size-1.5 bg-signal" />
-          Admin / Overview
-        </p>
-        <h1 className="mt-2.5 text-[30px] leading-[1.08] font-semibold tracking-[-0.03em] text-graphite sm:text-[36px]">
-          Operations overview
-        </h1>
-        <p className="mt-2.5 max-w-[68ch] text-[14px] leading-relaxed text-graphite/65 sm:text-[15px]">
-          The admin shell is in place. KPI tiles are placeholders until the
-          dashboard API is connected, and each workspace below will be filled
-          in one page at a time.
-        </p>
-      </header>
-
-      <section aria-label="Overview metrics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {KPIS.map((kpi) => (
-          <div
-            key={kpi.label}
-            className="rounded-[10px] border border-steel bg-timetable p-5"
-          >
-            <p className="font-mono text-[9px] font-medium tracking-[0.12em] text-graphite/45 uppercase">
-              {kpi.label}
-            </p>
-            <p className="mt-3 text-[28px] leading-none font-semibold tracking-[-0.03em] text-graphite">
-              —
-            </p>
-            <p className="mt-2 text-[11px] text-graphite/45">{kpi.note}</p>
-          </div>
-        ))}
-      </section>
+      <AdminOverview />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <section className="rounded-[10px] border border-steel bg-timetable p-6">

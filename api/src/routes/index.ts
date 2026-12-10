@@ -4,6 +4,7 @@ import { availabilityRouter } from "../modules/availability/availability.route.t
 import { paymentRouter } from "../modules/payment/payment.route.ts"
 import { adminUserRouter } from "../modules/admin/admin-user.route.ts"
 import { bookingRouter } from "../modules/bookings/booking.route.ts"
+import { chatRouter } from "../modules/chat/chat.routes.ts"
 
 const router = Router()
 
@@ -17,5 +18,5 @@ router.use("/payments", paymentRouter)
 // More specific `/admin/trains` is mounted above, so it still wins.
 router.use("/admin", adminUserRouter)
 router.use("/bookings", bookingRouter)
-
+router.use('/chats',chatRouter)
 export default router
