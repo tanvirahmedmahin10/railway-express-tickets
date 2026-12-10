@@ -2,7 +2,14 @@
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
-import { ArrowLeft, Bot, SendHorizontal, Sparkles, UserRound } from "lucide-react"
+import {
+  ArrowLeft,
+  Bot,
+  Loader2,
+  SendHorizontal,
+  Sparkles,
+  UserRound,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,6 +21,11 @@ type ChatMessage = {
   id: number
   role: ChatRole
   content: string
+}
+
+type ChatResponse = {
+  data?: { reply?: string }
+  error?: { message?: string }
 }
 
 const SUGGESTIONS = [
@@ -34,6 +46,7 @@ export function ChatView({ userName }: { userName: string }) {
     },
   ])
   const [input, setInput] = useState("")
+  const [sending, setSending] = useState(false)
   const nextId = useRef(1)
   const inputRef = useRef<HTMLInputElement>(null)
   const endRef = useRef<HTMLDivElement>(null)
@@ -42,28 +55,60 @@ export function ChatView({ userName }: { userName: string }) {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
   }, [messages])
 
-  // TODO: send `message` to the assistant API and append the real reply.
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const content = input.trim()
 
-    if (!content) {
+    if (!content || sending) {
       return
     }
 
     setMessages((current) => [
       ...current,
       { id: nextId.current++, role: "user", content },
-      {
-        id: nextId.current++,
-        role: "assistant",
-        content:
-          "The assistant isn't connected yet. Once the API is wired up, the reply will appear here.",
-      },
     ])
     setInput("")
-    inputRef.current?.focus()
+    setSending(true)
+
+    try {
+      const response = await fetch("/api/v1/chats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: content }),
+      })
+      const body = (await response
+        .json()
+        .catch(() => null)) as ChatResponse | null
+      const reply = body?.data?.reply?.trim()
+
+      if (!response.ok || !reply) {
+        throw new Error(
+          body?.error?.message ??
+            "The assistant could not answer that. Please try again."
+        )
+      }
+
+      setMessages((current) => [
+        ...current,
+        { id: nextId.current++, role: "assistant", content: reply },
+      ])
+    } catch (error) {
+      setMessages((current) => [
+        ...current,
+        {
+          id: nextId.current++,
+          role: "assistant",
+          content:
+            error instanceof Error
+              ? error.message
+              : "The assistant could not answer that. Please try again.",
+        },
+      ])
+    } finally {
+      setSending(false)
+      inputRef.current?.focus()
+    }
   }
 
   return (
@@ -101,13 +146,13 @@ export function ChatView({ userName }: { userName: string }) {
                 RailExpress assistant
               </p>
               <p className="text-[11px] text-graphite/50">
-                Preview — replies are not connected yet
+                Answers about trains, routes, fares, and bookings
               </p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-signal/25 bg-signal-soft px-2 py-1 font-mono text-[9px] font-medium tracking-[0.12em] text-signal uppercase">
             <Sparkles aria-hidden="true" className="size-3" strokeWidth={1.9} />
-            Preview
+            Beta
           </span>
         </header>
 
@@ -115,6 +160,7 @@ export function ChatView({ userName }: { userName: string }) {
           className="h-[400px] flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:h-[460px] sm:px-5"
           aria-live="polite"
           aria-label="Conversation"
+          aria-busy={sending}
         >
           {messages.map((message) => (
             <MessageBubble key={message.id} message={message} />
@@ -146,6 +192,17 @@ export function ChatView({ userName }: { userName: string }) {
             </div>
           ) : null}
 
+          {sending ? (
+            <p className="flex items-center gap-2 text-[12px] text-graphite/50">
+              <Loader2
+                aria-hidden="true"
+                className="size-3.5 animate-spin"
+                strokeWidth={1.9}
+              />
+              Thinking…
+            </p>
+          ) : null}
+
           <div ref={endRef} />
         </div>
 
@@ -169,15 +226,28 @@ export function ChatView({ userName }: { userName: string }) {
           <Button
             type="submit"
             variant="rail"
-            disabled={!input.trim()}
-            className="h-10 shrink-0 gap-1.5 rounded-[4px] px-3.5 text-[13px] font-semibold"
+            disabled={!input.trim() || sending}
+            className="h-10 w-[92px] shrink-0 gap-1.5 rounded-[4px] px-3.5 text-[13px] font-semibold"
           >
-            Send
-            <SendHorizontal
-              aria-hidden="true"
-              className="size-3.5"
-              strokeWidth={1.9}
-            />
+            {sending ? (
+              <>
+                Sending
+                <Loader2
+                  aria-hidden="true"
+                  className="size-3.5 animate-spin"
+                  strokeWidth={1.9}
+                />
+              </>
+            ) : (
+              <>
+                Send
+                <SendHorizontal
+                  aria-hidden="true"
+                  className="size-3.5"
+                  strokeWidth={1.9}
+                />
+              </>
+            )}
           </Button>
         </form>
       </section>
