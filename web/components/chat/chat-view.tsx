@@ -31,9 +31,9 @@ type ChatResponse = {
 }
 
 const SUGGESTIONS = [
+  "What is my latest booking?",
+  "What is my last transaction ID?",
   "Which trains run from Dhaka to Chattogram?",
-  "What is the fare from Sylhet to Dhaka?",
-  "How do I find the PNR for my booking?",
 ]
 
 const focusRing =
@@ -126,7 +126,7 @@ export function ChatView({ userName }: { userName: string }) {
     {
       id: 0,
       role: "assistant",
-      content: `Hi ${userName.split(/\s+/)[0] || "there"}! Ask me about trains, routes, fares, or your bookings.`,
+      content: `Hi ${userName.split(/\s+/)[0] || "there"}! Ask me about trains, routes, fares, your bookings, or payment transactions.`,
     },
   ])
   const [input, setInput] = useState("")

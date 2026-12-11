@@ -405,7 +405,7 @@ paths:
   /admin/trains:
     get:
       tags: [Trains]
-      summary: List trains (Operator: own, Admin: all)
+      summary: "List trains (Operator: own, Admin: all)"
       description: Operators only receive trains where `createdBy.userId` matches their session; admins receive every train.
       security:
         - cookieAuth: []
@@ -493,7 +493,7 @@ paths:
   /admin/trains/{trainId}:
     get:
       tags: [Trains]
-      summary: Get train details (Operator: own, Admin: any)
+      summary: "Get train details (Operator: own, Admin: any)"
       description: Operators get 404 for a train they did not create, so existence is not leaked.
       security:
         - cookieAuth: []
@@ -524,7 +524,7 @@ paths:
           $ref: '#/components/responses/NotFoundError'
     patch:
       tags: [Trains]
-      summary: Update a train (Operator: own, Admin: any)
+      summary: "Update a train (Operator: own, Admin: any)"
       description: Setting status to INACTIVE is always allowed even when existing booked trips reference this train. Operators get 404 for a train they did not create.
       security:
         - cookieAuth: []
@@ -579,7 +579,7 @@ paths:
           $ref: '#/components/responses/ConflictError'
     delete:
       tags: [Trains]
-      summary: Delete a train (Operator: own, Admin: any)
+      summary: "Delete a train (Operator: own, Admin: any)"
       description: Operators can delete only trains they created; admins can delete any train. Existing trips keep their embedded train snapshot.
       security:
         - cookieAuth: []
@@ -2097,6 +2097,50 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
 
+  # =========================================================================
+  # IMPLEMENTED SCAFFOLD: GROUNDED CHAT ASSISTANT
+  # =========================================================================
+  /v1/chats:
+    post:
+      tags: [Chat]
+      summary: Ask the grounded trip assistant
+      description: |
+        Implemented scaffold endpoint. Requires a signed-in Better Auth
+        session. The reply is grounded in curated FAQ entries and, for explicit
+        data requests, in role-scoped live data:
+
+        - `passenger`: the newest booking for the signed-in account, including
+          booking status, train, travel date, seats, fare, and `tranId`.
+        - `operator` / `admin`: the latest payment transaction system-wide,
+          including `providerTransactionId`, status, amount, and booking reference.
+
+        Ordinary policy questions receive no account data.
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: Assistant reply with the FAQ entries used as grounding.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatReply'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          description: The assistant could not produce a reply.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
   /health:
     get:
       tags: [Administration]
@@ -2348,6 +2392,45 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    ChatRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 1000
+
+    ChatSource:
+      type: object
+      required: [id, category, question]
+      properties:
+        id:
+          type: string
+          examples: ['FAQ-001']
+        category:
+          type: string
+          enum: [refunds, booking, payment, travel, account, support]
+        question:
+          type: string
+
+    ChatReply:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [reply, sources]
+          properties:
+            reply:
+              type: string
+              description: Markdown-formatted assistant reply.
+            sources:
+              type: array
+              description: Curated FAQ entries retrieved for this message; empty when none matched.
+              items:
+                $ref: '#/components/schemas/ChatSource'
 
     ErrorEnvelope:
       type: object

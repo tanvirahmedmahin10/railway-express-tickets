@@ -252,3 +252,14 @@ All paginated list endpoints (`GET /api/admin/*`, `GET /api/passenger/bookings`,
 | `GET /api/admin/reconciliation/manual-refunds` | **Admin** | Query: `page`, `limit`, `tranId?`, `valId?` | `200` Paginated `ManualRefundRecord[]` (`bookingId`, `status`, `tripId`, `journey`, `seatNumbers`, `customer`, `pricing.totalFareBdt`, `payment.tranId`, `payment.valId`, `payment.bankTranId`, `payment.cardType`, `payment.validatedAmountBdt`, `payment.paidAt`, `payment.failureReason`, `payment.manualRefundNotes`, `createdAt`) | Uses sparse partial index `{ "payment.manualRefundRequired": 1, createdAt: -1 }`. Read-only queue for manual offline refund handling (`ARCH-A6`). | `200`, `400`, `401`, `403` |
 | `PATCH /api/admin/reconciliation/manual-refunds/:bookingId/notes` | **Admin** | Params: `bookingId`; JSON `{ manualRefundNotes: string }` | `200` `{ data: ManualRefundRecord }` | Target booking must have `payment.manualRefundRequired === true`; `manualRefundNotes` trimmed `1–500` chars. Records offline refund reference/note only (never triggers automated gateway refund or alters booking `status`). | `200`, `400`, `401`, `403`, `404`, `422` |
 | `GET /api/health` | **Public** | None | `200` `{ data: { status: "ok", database: "connected", timestamp } }` | Executes MongoDB `ping` with 3s timeout; returns `503` if DB unreachable. | `200`, `503` |
+
+---
+
+### Module 12: Chat Assistant (Implemented Scaffold)
+
+The dashboard assistant answers from a curated FAQ list (`api/src/modules/chat/faq.ts`) and, for explicit data requests, from role-scoped live data. Intent detection is deterministic (`chat-data.ts`): the model never chooses what to query.
+
+| Method & Path | Auth / Role | Request | Response | Validation | Status & Errors |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `POST /api/v1/chats` | **Any authenticated role** | JSON `{ message: string }` (1–1000 chars) | `200` `{ data: { reply, sources: [{ id, category, question }] } }`; `reply` is Markdown and `sources` lists the FAQ entries retrieved for this message (empty when none matched) | Grounded in matched FAQ entries plus always-on policy ground truth. Explicit booking/payment requests add live data: `passenger` sees only their own newest booking (status, train, seats, fare, `tranId`); `operator`/`admin` see only the latest payment transaction system-wide (`providerTransactionId`, status, amount, booking reference). Policy questions receive no account data. | `200`, `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `500 CHAT_FAILED` |
+
