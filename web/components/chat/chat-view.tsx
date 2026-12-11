@@ -2,6 +2,8 @@
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
+import ReactMarkdown, { type Components } from "react-markdown"
+import remarkGfm from "remark-gfm"
 import {
   ArrowLeft,
   Bot,
@@ -36,6 +38,88 @@ const SUGGESTIONS = [
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-timetable"
+
+// Gemini replies arrive as Markdown. Map the common elements onto the
+// RailExpress type scale and keep long code/tables scrollable inside a bubble.
+const markdownComponents: Components = {
+  p: ({ children }) => <p className="mt-2 first:mt-0">{children}</p>,
+  h1: ({ children }) => (
+    <h1 className="mt-4 mb-1.5 text-[16px] font-semibold text-graphite first:mt-0">
+      {children}
+    </h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="mt-4 mb-1.5 text-[15px] font-semibold text-graphite first:mt-0">
+      {children}
+    </h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="mt-4 mb-1.5 text-[14px] font-semibold text-graphite first:mt-0">
+      {children}
+    </h3>
+  ),
+  h4: ({ children }) => (
+    <h4 className="mt-3 mb-1 text-[13px] font-semibold text-graphite first:mt-0">
+      {children}
+    </h4>
+  ),
+  strong: ({ children }) => (
+    <strong className="font-semibold text-graphite">{children}</strong>
+  ),
+  em: ({ children }) => <em className="italic">{children}</em>,
+  a: ({ href, children }) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="text-signal underline underline-offset-2 hover:text-signal-deep"
+    >
+      {children}
+    </a>
+  ),
+  ul: ({ children }) => (
+    <ul className="mt-2 list-disc space-y-1 pl-4 marker:text-signal">
+      {children}
+    </ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="mt-2 list-decimal space-y-1 pl-4 marker:font-semibold marker:text-signal">
+      {children}
+    </ol>
+  ),
+  li: ({ children }) => <li className="pl-0.5">{children}</li>,
+  blockquote: ({ children }) => (
+    <blockquote className="mt-3 border-l-2 border-signal/40 pl-3 text-graphite/65 italic">
+      {children}
+    </blockquote>
+  ),
+  hr: () => <hr className="my-4 border-steel-soft" />,
+  pre: ({ children }) => (
+    <pre className="mt-3 overflow-x-auto rounded-[4px] bg-graphite p-3 text-[12px] text-white [&>code]:bg-transparent [&>code]:p-0 [&>code]:text-white">
+      {children}
+    </pre>
+  ),
+  code: ({ children }) => (
+    <code className="rounded bg-steel-soft px-1 py-0.5 font-mono text-[11.5px] text-rail">
+      {children}
+    </code>
+  ),
+  table: ({ children }) => (
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full border-collapse text-left text-[12px]">
+        {children}
+      </table>
+    </div>
+  ),
+  th: ({ children }) => (
+    <th className="border-b border-steel px-2 py-1 font-semibold text-graphite">
+      {children}
+    </th>
+  ),
+  td: ({ children }) => (
+    <td className="border-b border-steel-soft px-2 py-1">{children}</td>
+  ),
+}
 
 export function ChatView({ userName }: { userName: string }) {
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -282,16 +366,20 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         >
           {isUser ? "You" : "Assistant"}
         </p>
-        <p
-          className={cn(
-            "mt-1 inline-block rounded-[6px] px-3 py-2 text-left text-[13px] leading-relaxed",
-            isUser
-              ? "bg-rail text-white"
-              : "border border-steel-soft bg-concourse text-graphite/80"
-          )}
-        >
-          {message.content}
-        </p>
+        {isUser ? (
+          <p className="mt-1 inline-block rounded-[6px] bg-rail px-3 py-2 text-left text-[13px] leading-relaxed whitespace-pre-wrap text-white">
+            {message.content}
+          </p>
+        ) : (
+          <div className="mt-1 inline-block rounded-[6px] border border-steel-soft bg-concourse px-3 py-2 text-left text-[13px] leading-relaxed text-graphite/80">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={markdownComponents}
+            >
+              {message.content}
+            </ReactMarkdown>
+          </div>
+        )}
       </div>
     </div>
   )

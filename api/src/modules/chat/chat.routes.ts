@@ -1,6 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 import { Router } from "express";
 import { getGeminiKey } from "../../config/env.ts";
+import { buildChatSystemInstruction } from "./chat-prompt.ts";
+import { findRelevantFaqs } from "./faq-retrieval.ts";
 
 export const chatRouter=Router()
 const env=getGeminiKey()
@@ -21,14 +23,24 @@ chatRouter.post('/', async (req, res) => {
   }
 
   try {
+    // Ground the model in the curated FAQ entries that match this message, so
+    // policy answers come from our own list instead of the model's guess.
+    const faqMatches = findRelevantFaqs(message)
+
     const interaction = await ai.interactions.create({
       model: env.gemini_model as string,
       input: message,
+      system_instruction: buildChatSystemInstruction(faqMatches),
     })
 
     res.json({
       data: {
         reply: interaction.output_text ?? "",
+        sources: faqMatches.map(({ faq }) => ({
+          id: faq.id,
+          category: faq.category,
+          question: faq.question,
+        })),
       },
     })
   } catch {
