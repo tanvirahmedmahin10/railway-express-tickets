@@ -2141,6 +2141,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
 
+  # =========================================================================
+  # IMPLEMENTED SCAFFOLD: PAYMENT RECORDS & CHECKOUT SESSION
+  # =========================================================================
+  /v1/payments:
+    get:
+      tags: [Payments]
+      summary: List every payment record (Admin only)
+      description: |
+        Implemented scaffold endpoint. Returns the raw payment documents used by
+        the demo SSLCommerz handoff, including gateway transaction ids and
+        validation ids. Restricted to the `admin` role; passengers and operators
+        receive `403`.
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Payment records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /v1/payments/init:
+    post:
+      tags: [Payments]
+      summary: Start an SSLCommerz Sandbox session for a saved booking
+      description: |
+        Implemented scaffold endpoint. Requires a signed-in Better Auth session.
+        Passengers may only start payment for a booking they own; operators and
+        admins may start payment for any booking. A booking that does not exist
+        or is not owned by the caller returns `404`.
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookingId]
+              properties:
+                bookingId:
+                  $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Gateway checkout URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, url]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  url:
+                    type: string
+                    format: uri
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /health:
     get:
       tags: [Administration]

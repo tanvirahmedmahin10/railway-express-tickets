@@ -1,7 +1,19 @@
 import type { Request, Response } from "express"
 import { ObjectId } from "mongodb"
 
-import paymentService from "./payment.service.ts"
+import { normalizeUserRole } from "../../domain/roles.ts"
+import paymentService, { type PaymentActor } from "./payment.service.ts"
+
+function readPaymentActor(res: Response): PaymentActor {
+  const user = res.locals.user as
+    | { id?: unknown; role?: unknown }
+    | undefined
+
+  return {
+    id: typeof user?.id === "string" ? user.id : String(user?.id ?? ""),
+    role: normalizeUserRole(user?.role),
+  }
+}
 
 const getAllPayments = async (req: Request, res: Response) => {
   const payments = await paymentService.loadAllPayments()
@@ -22,7 +34,10 @@ const initiatePayment = async (req: Request, res: Response) => {
     return
   }
 
-  const result = await paymentService.initiatePayment(bookingId)
+  const result = await paymentService.initiatePayment(
+    bookingId,
+    readPaymentActor(res)
+  )
 
   if (!result) {
     res.status(404).json({

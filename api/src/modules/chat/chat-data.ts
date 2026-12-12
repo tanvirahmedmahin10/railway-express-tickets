@@ -34,6 +34,8 @@ const BOOKING_INTENT_PATTERNS: readonly RegExp[] = [
   /\bconfirm(?:ation)?\s+(?:of|for)\s+(?:my\s+)?booking\b/,
   /\b(my|the)\s+pnr\b/,
   /\bshow\s+(me\s+)?my\s+(booking|bookings|reservation|ticket|pnr)\b/,
+  /\b(see|view|check|look\s+at|find)\s+(my|the)\s+(booking|bookings|reservation|ticket|pnr)\b/,
+  /\bwhere(?:'s|\s+is)\s+my\s+(booking|reservation|ticket|pnr)\b/,
   /\btransaction\s+id\s+(?:of|for)\s+(?:my\s+)?(?:latest|last|recent)\s+booking\b/,
 ]
 

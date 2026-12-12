@@ -2,9 +2,16 @@ import { randomBytes } from "node:crypto"
 import { ObjectId } from "mongodb"
 import SSLCommerzPayment from "sslcommerz-lts"
 
+import type { UserRole } from "../../domain/roles.ts"
 import { bookingCollection } from "../bookings/booking.model.ts"
 import { DEFAULT_FALLBACK_UNIT_FARE_BDT } from "../bookings/booking.service.ts"
 import { paymentCollection } from "./payment.model.ts"
+
+/** Authenticated account starting the payment session. */
+export interface PaymentActor {
+  id: string
+  role: UserRole
+}
 
 const getSSLCz = () => {
   const sslcz = new SSLCommerzPayment(
@@ -22,10 +29,20 @@ const loadAllPayments = async () => {
 }
 
 /** Opens an SSLCommerz session for a saved booking and returns its checkout URL. */
-const initiatePayment = async (bookingId: string) => {
+const initiatePayment = async (bookingId: string, actor: PaymentActor) => {
   const booking = await bookingCollection.findOne({ _id: new ObjectId(bookingId) })
 
   if (!booking) {
+    return null
+  }
+
+  // Passengers may only start payment for a booking they own. Returning null
+  // keeps the 404 response identical to a missing booking, so booking ids of
+  // other users cannot be probed. Staff may start payment for any booking.
+  if (
+    actor.role === "passenger" &&
+    String(booking.passengerUserId) !== actor.id
+  ) {
     return null
   }
 
