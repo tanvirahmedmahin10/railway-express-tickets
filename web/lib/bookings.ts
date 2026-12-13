@@ -38,6 +38,15 @@ export type BookingRecord = {
   updatedAt: string
 }
 
+export type BookingPagination = {
+  page: number
+  pageSize: number
+  totalItems: number
+  totalPages: number
+  hasPrevPage: boolean
+  hasNextPage: boolean
+}
+
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
   UNPAID: "Unpaid",
   PAID: "Paid",
@@ -55,7 +64,9 @@ const BOOKING_TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", {
 
 export function formatBookingTimestamp(value: string) {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? "—" : BOOKING_TIME_FORMATTER.format(date)
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : BOOKING_TIME_FORMATTER.format(date)
 }
 
 export function formatFareBdt(amount: number | null) {

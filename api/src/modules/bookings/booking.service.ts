@@ -75,6 +75,21 @@ export interface ListTrainBookingsResult {
   totalItems: number
 }
 
+/** Metadata returned alongside the staff booking ledger. */
+export interface BookingPagination {
+  page: number
+  pageSize: number
+  totalItems: number
+  totalPages: number
+  hasPrevPage: boolean
+  hasNextPage: boolean
+}
+
+export interface ListAllBookingsResult {
+  bookings: BookingDTO[]
+  pagination: BookingPagination
+}
+
 /**
  * Business-rule failure raised by the service layer. The controller maps
  * `status` / `code` straight into the standard error envelope.
@@ -333,18 +348,42 @@ export async function listBookingsByTrainId({
 }
 
 /**
- * Loads every booking in the system, newest first.
+ * Loads one page of the system-wide booking ledger, newest first.
  *
- * Staff-only (operator/admin) and intentionally unpaginated: the operator and
- * admin booking pages render the whole ledger in one pass.
+ * Staff-only (operator/admin). The page/pagination metadata is returned so the
+ * operator and admin pages can wire pagination controls later; the UI does not
+ * render them yet.
  */
-export async function listAllBookings(): Promise<BookingDTO[]> {
-  const bookings = await bookingCollection
-    .find({})
-    .sort({ createdAt: -1, _id: -1 })
-    .toArray()
+export async function listAllBookings({
+  page,
+  pageSize,
+}: {
+  page: number
+  pageSize: number
+}): Promise<ListAllBookingsResult> {
+  const [bookings, totalItems] = await Promise.all([
+    bookingCollection
+      .find({})
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * pageSize)
+      .limit(pageSize)
+      .toArray(),
+    bookingCollection.countDocuments({}),
+  ])
 
-  return bookings.map((booking) => toBookingDTO(booking))
+  const totalPages = Math.ceil(totalItems / pageSize)
+
+  return {
+    bookings: bookings.map((booking) => toBookingDTO(booking)),
+    pagination: {
+      page,
+      pageSize,
+      totalItems,
+      totalPages,
+      hasPrevPage: page > 1,
+      hasNextPage: page < totalPages,
+    },
+  }
 }
 
 export async function getBookingById(

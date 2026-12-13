@@ -48,8 +48,9 @@ export default async function OperatorBookingsPage() {
               Bookings
             </h1>
             <p className="mt-2.5 max-w-[64ch] text-[14px] leading-relaxed text-graphite/65 sm:text-[15px]">
-              Every booking in the system, newest first — loaded in one request
-              with no pagination.
+              Every booking in the system, newest first. The page loads one page
+              at a time and receives pagination metadata; page controls come
+              later.
             </p>
           </div>
 

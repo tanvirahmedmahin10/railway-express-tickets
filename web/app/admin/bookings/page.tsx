@@ -22,8 +22,8 @@ export default function AdminBookingsPage() {
             All bookings
           </h1>
           <p className="mt-2.5 max-w-[64ch] text-[14px] leading-relaxed text-graphite/65 sm:text-[15px]">
-            The system-wide booking ledger. Every record loads at once, newest
-            first — no pagination.
+            The system-wide booking ledger, newest first. The page requests one
+            page at a time; page controls come in a later pass.
           </p>
         </div>
 

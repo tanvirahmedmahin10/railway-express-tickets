@@ -354,14 +354,21 @@ export async function listTrainBookingsHandler(req: Request, res: Response) {
 }
 
 /**
- * `GET /api/v1/bookings/all` — operator/admin view of every booking.
+ * `GET /api/v1/bookings/all` — operator/admin view of the booking ledger.
  *
- * No pagination: the staff booking page shows the full ledger newest-first.
+ * Accepts `page` (default 1) and `pageSize` (default 20, max 100) and returns
+ * the standard `{ data, pagination }` envelope.
  */
-export async function listAllBookingsHandler(_req: Request, res: Response) {
+export async function listAllBookingsHandler(req: Request, res: Response) {
+  const page = Math.min(toPositiveInt(req.query.page, 1), 10_000)
+  const pageSize = Math.min(
+    toPositiveInt(req.query.pageSize, DEFAULT_PAGE_SIZE),
+    MAX_PAGE_SIZE
+  )
+
   try {
-    const bookings = await listAllBookings()
-    res.json({ data: bookings })
+    const { bookings, pagination } = await listAllBookings({ page, pageSize })
+    res.json({ data: bookings, pagination })
   } catch {
     sendInternalError(res, "Could not load bookings.")
   }

@@ -2071,24 +2071,54 @@ paths:
       tags: [Bookings]
       summary: List every booking (operator/admin ledger)
       description: |
-        Staff-only full ledger. Returns every booking in the system, newest
-        first, in a single `{ data }` envelope. Intentionally unpaginated and
-        unfiltered for the operator/admin booking page.
+        Staff-only booking ledger. Returns one page of bookings, newest first.
+        `page` defaults to 1 and `pageSize` to 20 (max 100). The client reads
+        the pagination metadata but does not render page controls yet.
       security:
         - cookieAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
       responses:
         '200':
-          description: Every booking, newest first.
+          description: One page of bookings, newest first.
           content:
             application/json:
               schema:
                 type: object
-                required: [data]
+                required: [data, pagination]
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/SavedBooking'
+                  pagination:
+                    type: object
+                    required: [page, pageSize, totalItems, totalPages]
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      totalItems:
+                        type: integer
+                      totalPages:
+                        type: integer
+                      hasPrevPage:
+                        type: boolean
+                      hasNextPage:
+                        type: boolean
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
