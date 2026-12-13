@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { CircleAlert, Loader2, RefreshCw, Ticket } from "lucide-react"
 
 import { BookingList } from "@/components/bookings/booking-list"
@@ -28,11 +29,18 @@ const PAGE_SIZE = 20
 /**
  * Staff ledger loader for operators and admins.
  *
- * Requests one page (`GET /api/v1/bookings/all?page=&pageSize=`) and hands the
- * bookings plus server pagination metadata to `BookingList`. Page controls are
- * not rendered yet.
+ * Reads `?page=` from the URL, requests that page
+ * (`GET /api/v1/bookings/all?page=&pageSize=`) and hands the bookings plus
+ * server pagination metadata to `BookingList`.
  */
 export function AllBookingsView() {
+  const searchParams = useSearchParams()
+  const requestedPage = Number.parseInt(searchParams.get("page") ?? "", 10)
+  const page =
+    Number.isFinite(requestedPage) && requestedPage > 0
+      ? requestedPage
+      : INITIAL_PAGE
+
   const [bookings, setBookings] = useState<BookingRecord[]>([])
   const [pagination, setPagination] = useState<BookingPagination | null>(null)
   const [loading, setLoading] = useState(true)
@@ -48,7 +56,7 @@ export function AllBookingsView() {
 
       try {
         const params = new URLSearchParams({
-          page: String(INITIAL_PAGE),
+          page: String(page),
           pageSize: String(PAGE_SIZE),
         })
         const response = await fetch(`/api/v1/bookings/all?${params}`, {
@@ -92,7 +100,7 @@ export function AllBookingsView() {
     void loadBookings()
 
     return () => controller.abort()
-  }, [reloadToken])
+  }, [page, reloadToken])
 
   function refresh() {
     setError(null)

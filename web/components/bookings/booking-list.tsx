@@ -1,3 +1,7 @@
+"use client"
+
+import { usePathname } from "next/navigation"
+
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -16,15 +20,21 @@ import {
   type BookingStatus,
 } from "@/lib/bookings"
 import { cn } from "@/lib/utils"
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination"
 
 const headClass =
   "px-4 py-3 font-mono text-[9px] font-medium tracking-[0.12em] text-graphite/50 uppercase"
 
 /**
- * Renders one page of the booking ledger.
- *
- * `pagination` is accepted and shown as a read-only summary only — there are no
- * page controls yet.
+ * Renders one page of the booking ledger with page links derived from the
+ * server `pagination` metadata.
  */
 export function BookingList({
   bookings,
@@ -33,6 +43,17 @@ export function BookingList({
   bookings: BookingRecord[]
   pagination: BookingPagination | null
 }) {
+  const pathname = usePathname()
+  const currentPage = pagination?.page ?? 1
+  const pageCount = pagination?.totalPages ?? 0
+  const hasPrevPage = pagination?.hasPrevPage ?? currentPage > 1
+  const hasNextPage = pagination?.hasNextPage ?? currentPage < pageCount
+  const pages = Array.from({ length: pageCount }, (_, index) => index + 1)
+
+  function pageHref(page: number) {
+    return `${pathname}?page=${page}`
+  }
+
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto rounded-[8px] border border-steel-soft">
@@ -105,6 +126,42 @@ export function BookingList({
             ))}
           </TableBody>
         </Table>
+        {pageCount > 0 ? (
+          <Pagination className="px-4 py-3 text-graphite">
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  href={pageHref(Math.max(currentPage - 1, 1))}
+                  aria-disabled={!hasPrevPage}
+                  className={cn(
+                    !hasPrevPage && "pointer-events-none opacity-50"
+                  )}
+                />
+              </PaginationItem>
+
+              {pages.map((page) => (
+                <PaginationItem key={page}>
+                  <PaginationLink
+                    href={pageHref(page)}
+                    isActive={page === currentPage}
+                  >
+                    {page}
+                  </PaginationLink>
+                </PaginationItem>
+              ))}
+
+              <PaginationItem>
+                <PaginationNext
+                  href={pageHref(Math.min(currentPage + 1, pageCount))}
+                  aria-disabled={!hasNextPage}
+                  className={cn(
+                    !hasNextPage && "pointer-events-none opacity-50"
+                  )}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        ) : null}
       </div>
 
       {pagination ? (
