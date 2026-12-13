@@ -2066,6 +2066,34 @@ paths:
         '403':
           $ref: '#/components/responses/ForbiddenError'
 
+  /v1/bookings/all:
+    get:
+      tags: [Bookings]
+      summary: List every booking (operator/admin ledger)
+      description: |
+        Staff-only full ledger. Returns every booking in the system, newest
+        first, in a single `{ data }` envelope. Intentionally unpaginated and
+        unfiltered for the operator/admin booking page.
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Every booking, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SavedBooking'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
   /v1/bookings/{bookingId}:
     get:
       tags: [Bookings]

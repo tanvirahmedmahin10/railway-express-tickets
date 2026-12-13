@@ -8,6 +8,7 @@ import {
   deleteBooking,
   getBookingById,
   initiateBookingPayment,
+  listAllBookings,
   listBookings,
   listBookingsByTrainId,
   type BookingActor,
@@ -349,6 +350,20 @@ export async function listTrainBookingsHandler(req: Request, res: Response) {
     })
   } catch {
     sendInternalError(res, "Could not load bookings for this train.")
+  }
+}
+
+/**
+ * `GET /api/v1/bookings/all` — operator/admin view of every booking.
+ *
+ * No pagination: the staff booking page shows the full ledger newest-first.
+ */
+export async function listAllBookingsHandler(_req: Request, res: Response) {
+  try {
+    const bookings = await listAllBookings()
+    res.json({ data: bookings })
+  } catch {
+    sendInternalError(res, "Could not load bookings.")
   }
 }
 

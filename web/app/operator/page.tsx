@@ -7,6 +7,7 @@ import {
   CalendarPlus,
   ScanLine,
   ShieldCheck,
+  Ticket,
   Train,
 } from "lucide-react"
 
@@ -31,6 +32,13 @@ const TOOLS = [
     description:
       "Add fleet records and manage only the trains your account created.",
     icon: Train,
+    available: true,
+  },
+  {
+    href: "/operator/bookings",
+    label: "Bookings",
+    description: "Browse every booking in the system, newest first.",
+    icon: Ticket,
     available: true,
   },
   {

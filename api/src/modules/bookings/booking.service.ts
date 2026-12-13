@@ -332,6 +332,21 @@ export async function listBookingsByTrainId({
   }
 }
 
+/**
+ * Loads every booking in the system, newest first.
+ *
+ * Staff-only (operator/admin) and intentionally unpaginated: the operator and
+ * admin booking pages render the whole ledger in one pass.
+ */
+export async function listAllBookings(): Promise<BookingDTO[]> {
+  const bookings = await bookingCollection
+    .find({})
+    .sort({ createdAt: -1, _id: -1 })
+    .toArray()
+
+  return bookings.map((booking) => toBookingDTO(booking))
+}
+
 export async function getBookingById(
   bookingId: string,
   actor: BookingActor

@@ -92,6 +92,13 @@ const WORKSPACE_LINKS: WorkspaceLink[] = [
     roles: ["operator"],
   },
   {
+    href: "/operator/bookings",
+    label: "Bookings",
+    description: "Full booking ledger",
+    icon: Ticket,
+    roles: ["operator", "admin"],
+  },
+  {
     href: "/admin",
     label: "Admin overview",
     description: "Confirmed-only KPIs",
